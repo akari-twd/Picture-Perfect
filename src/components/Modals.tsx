@@ -7,7 +7,27 @@ import {
   LiveCafePortrait,
   LivePotionPortrait,
 } from './ScenarioIcons';
-import { PWAInstallButton } from './PWAInstallButton';
+
+export function isLevelUnlocked(
+  levelId: number,
+  completedLevels: PlayerProgress['completedLevels']
+): boolean {
+  if (levelId <= 1) return true;
+  return Boolean(completedLevels[levelId - 1]) || Boolean(completedLevels[levelId]);
+}
+
+export function getHighestUnlockedLevelId(
+  completedLevels: PlayerProgress['completedLevels'],
+  totalLevels: number
+): number {
+  let highest = 1;
+  for (let id = 1; id <= totalLevels; id++) {
+    if (isLevelUnlocked(id, completedLevels)) {
+      highest = id;
+    }
+  }
+  return highest;
+}
 
 interface TitleScreenProps {
   levels: PuzzleLevel[];
@@ -25,8 +45,21 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onOpenHowToPlay,
 }) => {
   const completedCount = Object.keys(progress.completedLevels).length;
-  const resumeLevel =
-    levels.find((l) => l.id === progress.currentLevelId) ?? levels[0];
+  const unlockedLevels = useMemo(
+    () => levels.filter((l) => isLevelUnlocked(l.id, progress.completedLevels)),
+    [levels, progress.completedLevels]
+  );
+  const highestUnlockedId = getHighestUnlockedLevelId(
+    progress.completedLevels,
+    levels.length
+  );
+  const resumeLevelId = isLevelUnlocked(
+    progress.currentLevelId,
+    progress.completedLevels
+  )
+    ? progress.currentLevelId
+    : highestUnlockedId;
+  const resumeLevel = levels.find((l) => l.id === resumeLevelId) ?? levels[0];
 
   return (
     <div className="min-h-screen sky-wallpaper flex flex-col items-center justify-center px-4 py-8">
@@ -43,50 +76,35 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           Picture Perfect
         </h1>
         <p className="mt-2.5 text-[15px] sm:text-[17px] font-bold text-[#526878] max-w-[560px] mx-auto leading-relaxed">
-          200 visual logic puzzles across Space Rockets, City Architects, Cozy Cafés, and Potion Shops — with a Hard challenge every 5 levels.
+          Visual logic puzzles across Space Rockets, City Architects, Cozy Cafés, and Potion Shops — complete each level to unlock the next challenge.
         </p>
 
-        {/* Primary & Featured Scenario Launchers */}
+        {/* Primary Play Action */}
         <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
             onClick={() => onStartLevel(resumeLevel.id)}
-            className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-2xl bg-[#D94A4A] hover:bg-[#C63B3B] text-white font-display font-bold text-[18px] border-[3px] border-[#231F20] shadow-[0_4px_0_#231F20] active:translate-y-0.5 active:shadow-[0_2px_0_#231F20] transition-all whitespace-nowrap"
+            className="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-2xl bg-[#D94A4A] hover:bg-[#C63B3B] text-white font-display font-bold text-[18px] border-[3px] border-[#231F20] shadow-[0_4px_0_#231F20] active:translate-y-0.5 active:shadow-[0_2px_0_#231F20] transition-all whitespace-nowrap"
           >
             <Play className="w-5 h-5 fill-white" />
             {completedCount > 0 ? `Continue Level ${resumeLevel.id}` : 'Start Level 1'}
           </button>
-
-          <button
-            type="button"
-            onClick={() => onStartLevel(2)}
-            className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-[#F3ECD9] hover:bg-[#EBDDBB] text-[#2C3E50] font-display font-bold text-[15px] border-[3px] border-[#231F20] shadow-[0_4px_0_#231F20] active:translate-y-0.5 transition-all whitespace-nowrap"
-          >
-            City Architects (Lv 2)
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onStartLevel(10)}
-            className="inline-flex items-center gap-1.5 px-5 py-3.5 rounded-2xl bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#991B1B] font-display font-bold text-[15px] border-[3px] border-[#991B1B] shadow-[0_4px_0_#7F1D1D] active:translate-y-0.5 transition-all whitespace-nowrap"
-          >
-            <Flame className="w-4 h-4 fill-[#DC2626] text-[#DC2626]" />
-            Hard Civic Plaza (Lv 10)
-          </button>
-
-          <PWAInstallButton variant="hero" />
         </div>
 
         <div className="mt-5 flex flex-wrap items-center justify-center gap-4 text-[14px] font-extrabold text-[#496275]">
-          <button
-            type="button"
-            onClick={onOpenLevels}
-            className="inline-flex items-center gap-1.5 hover:text-[#231F20] underline-offset-4 hover:underline whitespace-nowrap"
-          >
-            <Map className="w-4 h-4" />
-            Browse All {levels.length} Levels ({completedCount}/{levels.length} solved)
-          </button>
-          <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+          {unlockedLevels.length > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={onOpenLevels}
+                className="inline-flex items-center gap-1.5 hover:text-[#231F20] underline-offset-4 hover:underline whitespace-nowrap"
+              >
+                <Map className="w-4 h-4" />
+                Unlocked Levels ({completedCount} solved)
+              </button>
+              <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+            </>
+          )}
           <button
             type="button"
             onClick={onOpenHowToPlay}
@@ -179,23 +197,70 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
   onSelectLevel,
   onClose,
 }) => {
-  const initialChapter = Math.min(
-    CHAPTER_RANGES.length - 1,
-    Math.floor((activeLevelId - 1) / 25)
+  const unlockedLevels = useMemo(
+    () => levels.filter((l) => isLevelUnlocked(l.id, progress.completedLevels)),
+    [levels, progress.completedLevels]
+  );
+
+  const unlockedChapters = useMemo(
+    () =>
+      CHAPTER_RANGES.filter((ch) =>
+        unlockedLevels.some((l) => l.id >= ch.start && l.id <= ch.end)
+      ),
+    [unlockedLevels]
+  );
+
+  const initialChapter = Math.max(
+    0,
+    Math.min(
+      unlockedChapters.length - 1,
+      unlockedChapters.findIndex(
+        (ch) => activeLevelId >= ch.start && activeLevelId <= ch.end
+      )
+    )
   );
   const [filter, setFilter] = useState<LevelFilter>('all');
   const [chapterIdx, setChapterIdx] = useState<number>(initialChapter);
 
+  const availableTabs = useMemo(() => {
+    const tabs: Array<{ id: LevelFilter; label: string }> = [
+      { id: 'all', label: `Unlocked (${unlockedLevels.length})` },
+    ];
+    if (unlockedLevels.some((l) => l.theme === 'rocket')) {
+      tabs.push({ id: 'rocket', label: 'Rockets' });
+    }
+    if (unlockedLevels.some((l) => l.theme === 'architect')) {
+      tabs.push({ id: 'architect', label: 'Architects' });
+    }
+    if (unlockedLevels.some((l) => l.theme === 'cafe')) {
+      tabs.push({ id: 'cafe', label: 'Café' });
+    }
+    if (unlockedLevels.some((l) => l.theme === 'potion')) {
+      tabs.push({ id: 'potion', label: 'Potions' });
+    }
+    if (unlockedLevels.some((l) => l.isHardLevel)) {
+      tabs.push({ id: 'hard', label: 'Hard' });
+    }
+    return tabs;
+  }, [unlockedLevels]);
+
   const visibleLevels = useMemo(() => {
     if (filter === 'all') {
-      const range = CHAPTER_RANGES[chapterIdx];
-      return levels.slice(range.start - 1, range.end);
+      if (unlockedChapters.length <= 1) return unlockedLevels;
+      const range = unlockedChapters[chapterIdx] ?? unlockedChapters[0];
+      return unlockedLevels.filter((l) => l.id >= range.start && l.id <= range.end);
     }
     if (filter === 'hard') {
-      return levels.filter((l) => l.isHardLevel);
+      return unlockedLevels.filter((l) => l.isHardLevel);
     }
-    return levels.filter((l) => l.theme === filter);
-  }, [levels, filter, chapterIdx]);
+    return unlockedLevels.filter((l) => l.theme === filter);
+  }, [unlockedLevels, unlockedChapters, filter, chapterIdx]);
+
+  const completedCount = Object.keys(progress.completedLevels).length;
+  const highestUnlockedId = getHighestUnlockedLevelId(
+    progress.completedLevels,
+    levels.length
+  );
 
   return (
     <div
@@ -210,10 +275,13 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
         <div className="flex items-center justify-between px-5 sm:px-6 py-4 bg-white border-b-2 border-[#DCE8F0]">
           <div>
             <h2 className="font-display font-bold text-[22px] text-[#2B2524]">
-              200 Mission Campaign
+              Unlocked Levels
             </h2>
             <p className="text-[13px] font-bold text-[#5D7282] tabular-nums">
-              {Object.keys(progress.completedLevels).length} of {levels.length} completed · Hard level every 5th stage
+              {completedCount} completed ·{' '}
+              {highestUnlockedId < levels.length
+                ? `Finish Level ${highestUnlockedId} to unlock Level ${highestUnlockedId + 1}`
+                : 'All levels unlocked!'}
             </p>
           </div>
           <button
@@ -226,56 +294,50 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
           </button>
         </div>
 
-        {/* Scenario & Hard Filter Bar */}
-        <div className="px-5 py-3 bg-white/80 border-b border-[#DCE8F0] flex flex-col gap-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { id: 'all', label: 'All (200)' },
-                { id: 'rocket', label: 'Rockets' },
-                { id: 'architect', label: 'Architects' },
-                { id: 'cafe', label: 'Café' },
-                { id: 'potion', label: 'Potions' },
-                { id: 'hard', label: 'Hard (5s)' },
-              ] as Array<{ id: LevelFilter; label: string }>
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setFilter(tab.id)}
-                className={`px-3 py-1.5 rounded-xl font-display font-bold text-[12.5px] whitespace-nowrap transition-colors ${
-                  filter === tab.id
-                    ? tab.id === 'hard'
-                      ? 'bg-[#DC2626] text-white'
-                      : 'bg-[#231F20] text-white'
-                    : 'bg-[#E9F1F7] text-[#475E6E] hover:bg-[#DCE8F2]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+        {/* Filter Bar (shown only once multiple themes/chapters are unlocked) */}
+        {(availableTabs.length > 2 || unlockedChapters.length > 1) && (
+          <div className="px-5 py-3 bg-white/80 border-b border-[#DCE8F0] flex flex-col gap-2.5">
+            {availableTabs.length > 2 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {availableTabs.map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setFilter(tab.id)}
+                    className={`px-3 py-1.5 rounded-xl font-display font-bold text-[12.5px] whitespace-nowrap transition-colors ${
+                      filter === tab.id
+                        ? tab.id === 'hard'
+                          ? 'bg-[#DC2626] text-white'
+                          : 'bg-[#231F20] text-white'
+                        : 'bg-[#E9F1F7] text-[#475E6E] hover:bg-[#DCE8F2]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            )}
 
-          {/* 25-Level Chapter Page Selector when viewing All */}
-          {filter === 'all' && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {CHAPTER_RANGES.map((ch, idx) => (
-                <button
-                  key={ch.label}
-                  type="button"
-                  onClick={() => setChapterIdx(idx)}
-                  className={`px-2.5 py-1 rounded-lg font-display font-bold text-[12px] tabular-nums whitespace-nowrap transition-colors ${
-                    chapterIdx === idx
-                      ? 'bg-[#0D6E6E] text-white'
-                      : 'bg-white border border-[#CBDCE7] text-[#496275] hover:border-[#0D6E6E]'
-                  }`}
-                >
-                  {ch.label}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+            {filter === 'all' && unlockedChapters.length > 1 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {unlockedChapters.map((ch, idx) => (
+                  <button
+                    key={ch.label}
+                    type="button"
+                    onClick={() => setChapterIdx(idx)}
+                    className={`px-2.5 py-1 rounded-lg font-display font-bold text-[12px] tabular-nums whitespace-nowrap transition-colors ${
+                      chapterIdx === idx
+                        ? 'bg-[#0D6E6E] text-white'
+                        : 'bg-white border border-[#CBDCE7] text-[#496275] hover:border-[#0D6E6E]'
+                    }`}
+                  >
+                    {ch.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Scrollable Level Cards Grid */}
         <div className="p-4 sm:p-5 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2.5">
@@ -491,7 +553,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             onClick={onOpenLevels}
             className="py-2.5 rounded-xl bg-[#FDF7DF] hover:bg-[#F7EBBF] text-[#3B2E1E] font-display font-bold text-[14px] border-2 border-[#C8A858] transition-colors"
           >
-            All 200 Levels
+            Levels
           </button>
         </div>
       </div>

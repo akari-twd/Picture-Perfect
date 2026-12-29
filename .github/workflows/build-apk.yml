@@ -46,12 +46,7 @@ jobs:
           java-version: '21'
 
       - name: Install project dependencies
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi
+        run: npm install --legacy-peer-deps --no-audit --no-fund
 
       - name: Build web assets
         env:
@@ -59,7 +54,7 @@ jobs:
         run: npm run build
 
       - name: Install Capacitor Android tooling
-        run: npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+        run: npm install --no-save --legacy-peer-deps --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
 
       - name: Generate Capacitor configuration
         run: |
