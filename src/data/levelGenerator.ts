@@ -1,0 +1,989 @@
+import {
+  CellKey,
+  CellSolution,
+  CellValue,
+  ClueDefinition,
+  ClueToken,
+  DurationId,
+  PuzzleLevel,
+  RowId,
+  ScenarioTheme,
+  getSolutionValues,
+  isSplitSolution,
+  makeCellKey,
+  parseCellKey,
+} from '../types/game';
+
+/** Deterministic seeded PRNG (mulberry32) */
+function createRng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffle<T>(arr: readonly T[], rng: () => number): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+interface ScenarioBlueprint {
+  theme: ScenarioTheme;
+  themeLabel: string;
+  colPrefix: string;
+  colStyle: 'letter' | 'number';
+  subjectNoun: string;
+  splitRow: RowId;
+  rows4: RowId[];
+  rows5: RowId[];
+  pools: Partial<Record<RowId, CellValue[]>>;
+  titles: string[];
+  hardTitles: string[];
+}
+
+const BLUEPRINTS: Record<ScenarioTheme, ScenarioBlueprint> = {
+  rocket: {
+    theme: 'rocket',
+    themeLabel: 'Space Rockets',
+    colPrefix: 'Rocket',
+    colStyle: 'letter',
+    subjectNoun: 'rocket',
+    splitRow: 'astronaut',
+    rows4: ['color', 'astronaut', 'destination', 'duration'],
+    rows5: ['color', 'astronaut', 'destination', 'duration'],
+    pools: {
+      color: ['white', 'red', 'blue', 'purple', 'yellow', 'green'],
+      astronaut: ['maya', 'sophia', 'chloe', 'emma', 'leo', 'noah', 'zara'],
+      destination: ['vera', 'cindral', 'rosalia', 'pyros', 'solis'],
+      duration: ['1d', '2d', '3d', '4d', '5d', '6d', '9d', '12d'],
+    },
+    titles: [
+      'Orbital Check',
+      'Starlight Hop',
+      'Lunar Relay',
+      'Comet Drift',
+      'Solar Wing',
+      'Nebula Crossing',
+      'Meteor Run',
+      'Gravity Assist',
+      'Cosmo Patrol',
+      'Deep Orbit',
+    ],
+    hardTitles: [
+      'Supernova Fleet',
+      'Deep Space Command',
+      'Eclipse Launch',
+      'Starfleet Gauntlet',
+      'Red Giant Run',
+      'Warp Vector',
+    ],
+  },
+  architect: {
+    theme: 'architect',
+    themeLabel: 'City Architects',
+    colPrefix: 'Architect',
+    colStyle: 'letter',
+    subjectNoun: 'architect',
+    splitRow: 'problem',
+    rows4: ['person', 'experience', 'building', 'problem'],
+    rows5: ['person', 'expression', 'experience', 'building', 'problem'],
+    pools: {
+      person: ['haruto', 'marco', 'elena', 'mei', 'owen', 'kai'],
+      expression: ['happy', 'confused', 'bored', 'focused', 'excited'],
+      experience: ['intern', 'junior', 'mid', 'senior', 'master'],
+      building: ['school', 'hospital', 'museum', 'tower', 'library'],
+      problem: ['approval', 'budget', 'crack', 'weather'],
+    },
+    titles: [
+      'City Corner',
+      'Harbor Plaza',
+      'Bridge Works',
+      'Civic Draft',
+      'Town Square',
+      'Riverfront Lot',
+      'Metro Block',
+      'Park Pavilion',
+      'Station Wing',
+      'Old Quarter',
+    ],
+    hardTitles: [
+      'Grand Civic Spire',
+      'Metropolitan Core',
+      'Skyline Summit',
+      'Master Blueprint',
+      'Central Citadel',
+      'Capital Complex',
+    ],
+  },
+  cafe: {
+    theme: 'cafe',
+    themeLabel: 'Cozy Café',
+    colPrefix: 'Counter',
+    colStyle: 'number',
+    subjectNoun: 'counter',
+    splitRow: 'pastry',
+    rows4: ['barista', 'apron', 'drink', 'pastry'],
+    rows5: ['barista', 'apron', 'drink', 'pastry'],
+    pools: {
+      barista: ['hana', 'claire', 'devon', 'mateo'],
+      apron: ['green', 'red', 'yellow', 'blue', 'purple', 'white'],
+      drink: ['espresso', 'matcha', 'latte', 'mocha'],
+      pastry: ['croissant', 'donut', 'muffin', 'tart'],
+    },
+    titles: [
+      'Morning Steam',
+      'Corner Roast',
+      'Sunny Patio',
+      'Espresso Bar',
+      'Bakery Bell',
+      'Velvet Foam',
+      'Afternoon Sip',
+      'Warm Oven',
+      'Latte Art',
+      'Sweet Counter',
+    ],
+    hardTitles: [
+      'Weekend Rush',
+      'Grand Patisserie',
+      'Barista Finals',
+      'Espresso Blitz',
+      'Pastry Festival',
+      'Roastery Showdown',
+    ],
+  },
+  potion: {
+    theme: 'potion',
+    themeLabel: 'Potion Shop',
+    colPrefix: 'Shelf',
+    colStyle: 'letter',
+    subjectNoun: 'shelf',
+    splitRow: 'ingredient',
+    rows4: ['alchemist', 'flask', 'ingredient', 'effect'],
+    rows5: ['alchemist', 'flask', 'ingredient', 'effect'],
+    pools: {
+      alchemist: ['rowan', 'lyra', 'bram', 'ivy', 'orion'],
+      flask: ['purple', 'blue', 'green', 'red', 'yellow', 'white'],
+      ingredient: ['feather', 'mushroom', 'crystal', 'herb', 'starlight'],
+      effect: ['flight', 'heal', 'invis', 'luck', 'glow'],
+    },
+    titles: [
+      'Cauldron Spark',
+      'Crystal Shelf',
+      'Herbal Tonic',
+      'Lantern Brew',
+      'Starlit Vial',
+      'Dewdrop Elixir',
+      'Mystic Rack',
+      'Silver Mortar',
+      'Bramble Mix',
+      'Rune Tincture',
+    ],
+    hardTitles: [
+      'Archmage Vault',
+      'Midnight Cauldron',
+      'Astral Alchemy',
+      'Grand Grimoire',
+      'Eclipse Elixir',
+      'Master Apothecary',
+    ],
+  },
+};
+
+const DURATION_DAYS: Record<DurationId, number> = {
+  '1d': 1,
+  '2d': 2,
+  '3d': 3,
+  '4d': 4,
+  '5d': 5,
+  '6d': 6,
+  '9d': 9,
+  '12d': 12,
+};
+
+const LETTERS = ['A', 'B', 'C', 'D', 'E'];
+
+function formatColumnName(bp: ScenarioBlueprint, colIdx: number): string {
+  return bp.colStyle === 'number'
+    ? `${bp.colPrefix} ${colIdx + 1}`
+    : `${bp.colPrefix} ${LETTERS[colIdx]}`;
+}
+
+/**
+ * Crisp single-fact neighbor clue: reveals ONLY ONE item (even for a split square, mentions just ONE half!).
+ */
+function buildSingleFactNeighborClue(
+  bp: ScenarioBlueprint,
+  anchorRow: RowId,
+  anchorVal: CellValue,
+  targetRow: RowId,
+  targetVal: CellValue,
+  isTargetSplit: boolean,
+  diff: number,
+  rng: () => number
+): ClueToken[] {
+  const absDiff = Math.abs(diff);
+  const posPhrase =
+    diff === 1
+      ? 'immediately right of'
+      : diff === -1
+      ? 'immediately left of'
+      : diff > 0
+      ? `${absDiff} columns right of`
+      : `${absDiff} columns left of`;
+
+  if (isTargetSplit) {
+    return rng() < 0.5
+      ? [
+          { type: 'text', value: `One half of the split square ${posPhrase} ` },
+          { type: 'item', row: anchorRow, id: anchorVal },
+          { type: 'text', value: ' is ' },
+          { type: 'item', row: targetRow, id: targetVal },
+          { type: 'text', value: '.' },
+        ]
+      : [
+          { type: 'item', row: targetRow, id: targetVal },
+          { type: 'text', value: ` is in the split square ${posPhrase} ` },
+          { type: 'item', row: anchorRow, id: anchorVal },
+          { type: 'text', value: '.' },
+        ];
+  }
+
+  return rng() < 0.5
+    ? [
+        { type: 'text', value: `The ${bp.subjectNoun} ${posPhrase} ` },
+        { type: 'item', row: anchorRow, id: anchorVal },
+        { type: 'text', value: ' has ' },
+        { type: 'item', row: targetRow, id: targetVal },
+        { type: 'text', value: '.' },
+      ]
+    : [
+        { type: 'item', row: targetRow, id: targetVal },
+        { type: 'text', value: ` is ${posPhrase} ` },
+        { type: 'item', row: anchorRow, id: anchorVal },
+        { type: 'text', value: '.' },
+      ];
+}
+
+/** Crisp single-fact sandwich clue: reveals ONLY ONE item right between two anchors */
+function buildSingleFactBetweenClue(
+  bp: ScenarioBlueprint,
+  leftRow: RowId,
+  leftVal: CellValue,
+  rightRow: RowId,
+  rightVal: CellValue,
+  targetRow: RowId,
+  targetVal: CellValue,
+  isTargetSplit: boolean
+): ClueToken[] {
+  if (isTargetSplit) {
+    return [
+      { type: 'text', value: 'The split square between ' },
+      { type: 'item', row: leftRow, id: leftVal },
+      { type: 'text', value: ' and ' },
+      { type: 'item', row: rightRow, id: rightVal },
+      { type: 'text', value: ' includes ' },
+      { type: 'item', row: targetRow, id: targetVal },
+      { type: 'text', value: '.' },
+    ];
+  }
+
+  return [
+    { type: 'text', value: `Right between ` },
+    { type: 'item', row: leftRow, id: leftVal },
+    { type: 'text', value: ' and ' },
+    { type: 'item', row: rightRow, id: rightVal },
+    { type: 'text', value: ` is ` },
+    { type: 'item', row: targetRow, id: targetVal },
+    { type: 'text', value: '.' },
+  ];
+}
+
+/** Crisp single-fact same-column clue: reveals ONLY ONE item (never dumps a whole column!) */
+function buildSingleFactSameColClue(
+  theme: ScenarioTheme,
+  anchorRow: RowId,
+  anchorVal: CellValue,
+  targetRow: RowId,
+  targetVal: CellValue,
+  isTargetSplit: boolean,
+  rng: () => number
+): ClueToken[] {
+  if (isTargetSplit) {
+    return [
+      { type: 'text', value: 'One half of ' },
+      { type: 'item', row: anchorRow, id: anchorVal },
+      { type: 'text', value: "'s split square is " },
+      { type: 'item', row: targetRow, id: targetVal },
+      { type: 'text', value: '.' },
+    ];
+  }
+
+  const variant = Math.floor(rng() * 2);
+  if (theme === 'rocket') {
+    return variant === 0
+      ? [
+          { type: 'item', row: targetRow, id: targetVal },
+          { type: 'text', value: ' flies with ' },
+          { type: 'item', row: anchorRow, id: anchorVal },
+          { type: 'text', value: '.' },
+        ]
+      : [
+          { type: 'item', row: anchorRow, id: anchorVal },
+          { type: 'text', value: ' is paired with ' },
+          { type: 'item', row: targetRow, id: targetVal },
+          { type: 'text', value: '.' },
+        ];
+  }
+
+  if (theme === 'architect') {
+    return variant === 0
+      ? [
+          { type: 'item', row: anchorRow, id: anchorVal },
+          { type: 'text', value: ' matches ' },
+          { type: 'item', row: targetRow, id: targetVal },
+          { type: 'text', value: '.' },
+        ]
+      : [
+          { type: 'item', row: targetRow, id: targetVal },
+          { type: 'text', value: ' belongs to ' },
+          { type: 'item', row: anchorRow, id: anchorVal },
+          { type: 'text', value: '.' },
+        ];
+  }
+
+  if (theme === 'cafe') {
+    return [
+      { type: 'item', row: targetRow, id: targetVal },
+      { type: 'text', value: ' is served with ' },
+      { type: 'item', row: anchorRow, id: anchorVal },
+      { type: 'text', value: '.' },
+    ];
+  }
+
+  return [
+    { type: 'item', row: targetRow, id: targetVal },
+    { type: 'text', value: ' shares a shelf with ' },
+    { type: 'item', row: anchorRow, id: anchorVal },
+    { type: 'text', value: '.' },
+  ];
+}
+
+/**
+ * Deterministically generates a 100% uniquely solvable, lock-safe puzzle level for any id (1..200).
+ * Every clue card reveals JUST ONE concise fact (even for 2-object split squares, one half at a time!),
+ * with shared-item matching across single & split squares and Hard milestones every 5th stage.
+ */
+export function generateProceduralLevel(id: number): PuzzleLevel {
+  const rng = createRng(id * 2654435761 + 1013904223);
+  const isHard = id % 5 === 0;
+
+  const themes: ScenarioTheme[] = ['rocket', 'architect', 'cafe', 'potion'];
+  const theme = themes[(id - 1) % themes.length];
+  const bp = BLUEPRINTS[theme];
+
+  const maxColsForTheme = theme === 'cafe' ? 4 : 5;
+  const colCount = isHard
+    ? maxColsForTheme
+    : id <= 12
+    ? 4
+    : rng() < 0.55
+    ? maxColsForTheme
+    : 4;
+
+  const rows: RowId[] =
+    isHard && theme === 'architect'
+      ? [...bp.rows5]
+      : id <= 4 && !isHard
+      ? bp.rows4.slice(0, 3)
+      : [...bp.rows4];
+
+  const columnNames = Array.from({ length: colCount }, (_, i) => formatColumnName(bp, i));
+
+  const solution: Partial<Record<RowId, CellSolution[]>> = {};
+  const options: Partial<Record<RowId, CellValue[]>> = {};
+
+  // Pick rows that get duplicate-value colored-border pairs
+  const dupEligibleRows = rows.filter((r) => r !== 'duration');
+  const dupRowCount = isHard ? Math.min(2, dupEligibleRows.length) : id >= 3 ? 1 : 0;
+  const dupRows = new Set<RowId>(shuffle(dupEligibleRows, rng).slice(0, dupRowCount));
+
+  // Pick diagonally split 2-object cells (Hard levels get 1-2 split cells; standard levels >= 6 get 1)
+  const splitCells = new Set<CellKey>();
+  if (isHard) {
+    if (rows.includes(bp.splitRow) && !dupRows.has(bp.splitRow)) {
+      splitCells.add(makeCellKey(bp.splitRow, Math.floor(rng() * colCount)));
+    }
+    if (theme === 'architect' && rows.includes('person') && !dupRows.has('person')) {
+      splitCells.add(makeCellKey('person', Math.floor(rng() * colCount)));
+    }
+  } else if (id >= 6 && rng() < 0.72 && rows.includes(bp.splitRow) && !dupRows.has(bp.splitRow)) {
+    splitCells.add(makeCellKey(bp.splitRow, Math.floor(rng() * colCount)));
+  }
+
+  for (const r of rows) {
+    const pool = bp.pools[r] ?? [];
+
+    if (r === 'duration') {
+      const ratioSets: DurationId[][] = [
+        ['2d', '3d', '4d', '6d', '9d'],
+        ['1d', '2d', '3d', '6d', '12d'],
+        ['2d', '3d', '4d', '5d', '9d'],
+        ['2d', '4d', '5d', '6d', '12d'],
+      ];
+      const baseSet = ratioSets[Math.floor(rng() * ratioSets.length)].slice(0, colCount);
+      const sortedAsc = [...baseSet].sort(
+        (a, b) => DURATION_DAYS[a as DurationId] - DURATION_DAYS[b as DurationId]
+      );
+      let shuffledVals = shuffle(baseSet, rng);
+      if (shuffledVals.every((v, i) => v === sortedAsc[i]) && shuffledVals.length > 1) {
+        shuffledVals = [...shuffledVals.slice(1), shuffledVals[0]];
+      }
+      solution[r] = shuffledVals;
+      options[r] = shuffle(sortedAsc, rng);
+      continue;
+    }
+
+    const rowSplitCols = Array.from({ length: colCount }, (_, c) => c).filter((c) =>
+      splitCells.has(makeCellKey(r, c))
+    );
+
+    if (rowSplitCols.length > 0) {
+      const shuffledPool = shuffle(pool, rng);
+      const rowArr: Array<CellSolution | null> = Array(colCount).fill(null);
+      const singleVals: CellValue[] = [];
+      const usedOpts = new Set<CellValue>();
+      let poolCursor = 0;
+
+      for (let c = 0; c < colCount; c++) {
+        if (rowSplitCols.includes(c)) continue;
+        const v = shuffledPool[poolCursor % shuffledPool.length];
+        poolCursor++;
+        rowArr[c] = v;
+        singleVals.push(v);
+        usedOpts.add(v);
+      }
+
+      for (const sc of rowSplitCols) {
+        const sharedFromOtherCol = singleVals[Math.floor(rng() * singleVals.length)];
+        const freshCandidates = shuffledPool.filter(
+          (v) => v !== sharedFromOtherCol && !usedOpts.has(v)
+        );
+        const otherCandidate =
+          freshCandidates.length > 0
+            ? freshCandidates[0]
+            : singleVals.find((v) => v !== sharedFromOtherCol) ??
+              shuffledPool.find((v) => v !== sharedFromOtherCol)!;
+
+        const pair: [CellValue, CellValue] =
+          rng() < 0.5
+            ? [sharedFromOtherCol, otherCandidate]
+            : [otherCandidate, sharedFromOtherCol];
+
+        rowArr[sc] = pair;
+        usedOpts.add(pair[0]);
+        usedOpts.add(pair[1]);
+      }
+
+      solution[r] = rowArr as CellSolution[];
+      options[r] = shuffle(Array.from(usedOpts), rng);
+      continue;
+    }
+
+    const mustDuplicate = colCount > pool.length;
+    if ((dupRows.has(r) || mustDuplicate) && colCount >= 3) {
+      dupRows.add(r);
+      const neededDistinct = Math.min(pool.length, colCount - 1);
+      const chosen = shuffle(pool, rng).slice(0, neededDistinct);
+      const extrasNeeded = colCount - chosen.length;
+      const extras = Array.from({ length: extrasNeeded }, (_, i) => chosen[i % chosen.length]);
+      solution[r] = shuffle([...chosen, ...extras], rng);
+      options[r] = shuffle(chosen, rng);
+    } else {
+      const chosen = shuffle(pool, rng).slice(0, colCount);
+      solution[r] = chosen;
+      options[r] = shuffle(chosen, rng);
+    }
+  }
+
+  const playableCells: CellKey[] = [];
+  for (const r of rows) {
+    for (let c = 0; c < colCount; c++) {
+      playableCells.push(makeCellKey(r, c));
+    }
+  }
+
+  const countValInRow = (r: RowId, v: CellValue): number => {
+    let count = 0;
+    for (let c = 0; c < colCount; c++) {
+      if (getSolutionValues(solution[r]?.[c]).includes(v)) count++;
+    }
+    return count;
+  };
+
+  // Starting revealed cells: 2 on standard, 3 on hard, preferring unique single cells
+  const revealCount = isHard ? 3 : 2;
+  const initialRevealed: CellKey[] = [];
+  const usedCols = new Set<number>();
+  const usedRows = new Set<RowId>();
+
+  const preferredStarters = shuffle(
+    playableCells.filter((k) => {
+      if (splitCells.has(k)) return false;
+      const { row, col } = parseCellKey(k);
+      const sol = solution[row]?.[col];
+      if (!sol || isSplitSolution(sol)) return false;
+      return countValInRow(row, sol) === 1;
+    }),
+    rng
+  );
+  const fallbackStarters = shuffle(
+    playableCells.filter((k) => !splitCells.has(k)),
+    rng
+  );
+
+  for (const k of [...preferredStarters, ...fallbackStarters]) {
+    if (initialRevealed.length >= revealCount) break;
+    if (initialRevealed.includes(k)) continue;
+    const { row, col } = parseCellKey(k);
+    if (!usedRows.has(row) && !usedCols.has(col)) {
+      initialRevealed.push(k);
+      usedRows.add(row);
+      usedCols.add(col);
+    }
+  }
+  for (const k of [...preferredStarters, ...fallbackStarters]) {
+    if (initialRevealed.length >= revealCount) break;
+    if (!initialRevealed.includes(k)) initialRevealed.push(k);
+  }
+
+  const initialSet = new Set<CellKey>(initialRevealed);
+  const emptyCells = playableCells.filter((k) => !initialSet.has(k));
+
+  // Place countdown padlocks on single empty cells
+  const locks: Partial<Record<CellKey, number>> = {};
+  const lockCount = isHard
+    ? Math.min(3, Math.floor(emptyCells.length / 4))
+    : Math.min(2, Math.max(1, Math.floor(emptyCells.length / 5)));
+
+  const lockCandidates = shuffle(
+    emptyCells.filter((k) => !splitCells.has(k)),
+    rng
+  ).slice(0, lockCount);
+
+  lockCandidates.forEach((lk, idx) => {
+    const threshold = Math.min(
+      emptyCells.length - lockCount,
+      Math.max(3, Math.round(((idx + 1) * (emptyCells.length - lockCount)) / (lockCount + 1)))
+    );
+    locks[lk] = threshold;
+  });
+
+  // =========================================================================
+  // SINGLE-FACT FORWARD-DEDUCTION CLUE SYNTHESIZER
+  // Generates crisp, bite-sized clues that reveal ONE item at a time!
+  // =========================================================================
+  const knownItems = new Map<CellKey, Set<CellValue>>();
+  for (const k of initialRevealed) {
+    const { row, col } = parseCellKey(k);
+    const vals = getSolutionValues(solution[row]?.[col]);
+    knownItems.set(k, new Set(vals));
+  }
+
+  let solvedItemPlacements = 0;
+
+  const isFullyKnown = (k: CellKey): boolean => {
+    const { row, col } = parseCellKey(k);
+    const req = getSolutionValues(solution[row]?.[col]);
+    const have = knownItems.get(k);
+    return req.length > 0 && (have?.size ?? 0) >= req.length;
+  };
+
+  const isUnlockedNow = (k: CellKey): boolean => {
+    const req = locks[k];
+    return !req || solvedItemPlacements >= req;
+  };
+
+  const placeValueEverywhereInRow = (r: RowId, v: CellValue) => {
+    for (let c = 0; c < colCount; c++) {
+      const k = makeCellKey(r, c);
+      const solVals = getSolutionValues(solution[r]?.[c]);
+      if (!solVals.includes(v)) continue;
+      let set = knownItems.get(k);
+      if (!set) {
+        set = new Set();
+        knownItems.set(k, set);
+      }
+      if (!set.has(v)) {
+        set.add(v);
+        solvedItemPlacements++;
+      }
+    }
+  };
+
+  const propagateFree = () => {
+    let changed = true;
+    while (changed) {
+      changed = false;
+      // 1. Propagate any already-known item to all matching cells in its row (single OR split!)
+      for (const r of rows) {
+        for (let c = 0; c < colCount; c++) {
+          const k = makeCellKey(r, c);
+          const have = knownItems.get(k);
+          if (!have || have.size === 0) continue;
+          for (const v of Array.from(have)) {
+            for (let c2 = 0; c2 < colCount; c2++) {
+              const k2 = makeCellKey(r, c2);
+              const sol2 = getSolutionValues(solution[r]?.[c2]);
+              if (!sol2.includes(v)) continue;
+              let set2 = knownItems.get(k2);
+              if (!set2) {
+                set2 = new Set();
+                knownItems.set(k2, set2);
+              }
+              if (!set2.has(v)) {
+                set2.add(v);
+                solvedItemPlacements++;
+                changed = true;
+              }
+            }
+          }
+        }
+      }
+
+      // 2. Last remaining single cell in a unique row is forced by elimination
+      for (const r of rows) {
+        const hasSplitOrDup =
+          dupRows.has(r) || (solution[r] ?? []).some((s) => isSplitSolution(s));
+        if (hasSplitOrDup) continue;
+        const unknownInRow = Array.from({ length: colCount }, (_, c) => makeCellKey(r, c)).filter(
+          (k) => !isFullyKnown(k)
+        );
+        if (unknownInRow.length === 1 && isUnlockedNow(unknownInRow[0])) {
+          const { row, col } = parseCellKey(unknownInRow[0]);
+          for (const v of getSolutionValues(solution[row]?.[col])) {
+            placeValueEverywhereInRow(row, v);
+          }
+          changed = true;
+        }
+      }
+    }
+  };
+
+  const getKnownUniqueAnchors = () => {
+    const anchors: Array<{ row: RowId; col: number; val: CellValue; key: CellKey }> = [];
+    for (const r of rows) {
+      for (let c = 0; c < colCount; c++) {
+        const k = makeCellKey(r, c);
+        if (!isFullyKnown(k)) continue;
+        const sol = solution[r]?.[c];
+        if (!sol || isSplitSolution(sol)) continue;
+        if (countValInRow(r, sol) !== 1) continue;
+        anchors.push({ row: r, col: c, val: sol, key: k });
+      }
+    }
+    return anchors;
+  };
+
+  propagateFree();
+
+  const generatedClues: ClueDefinition[] = [];
+  let clueCounter = 1;
+
+  const hasAnyShared = rows.some((r) =>
+    (options[r] ?? []).some((v) => countValInRow(r, v) >= 2)
+  );
+  const hasSplits = splitCells.size > 0;
+  const ruleText =
+    hasAnyShared && hasSplits
+      ? 'Matching colored borders/corners share the same item and fill together!'
+      : hasAnyShared
+      ? 'Matching colored borders share the same item and fill together!'
+      : hasSplits
+      ? 'Split squares hold TWO items — one in each half!'
+      : 'Every item in each row appears once.';
+
+  generatedClues.push({
+    id: `g${id}-rule`,
+    tokens: [{ type: 'text', value: ruleText }],
+  });
+
+  let safety = 0;
+  while (playableCells.some((k) => !isFullyKnown(k)) && safety < 140) {
+    safety++;
+    const unlockedUnknown = playableCells.filter((k) => !isFullyKnown(k) && isUnlockedNow(k));
+    if (unlockedUnknown.length === 0) break;
+
+    // Prefer solving single cells before split squares when possible so shared items auto-fill into split squares naturally!
+    const singleUnknown = unlockedUnknown.filter((k) => !splitCells.has(k));
+    const pickPool =
+      singleUnknown.length > 0 && rng() < 0.72 ? singleUnknown : unlockedUnknown;
+    const targetKey = pickPool[Math.floor(rng() * pickPool.length)];
+    const { row: tRow, col: tCol } = parseCellKey(targetKey);
+    const tSol = solution[tRow]![tCol]!;
+    const isTargetSplit = isSplitSolution(tSol);
+    const haveInTarget = knownItems.get(targetKey) ?? new Set<CellValue>();
+    const missingVals = getSolutionValues(tSol).filter((v) => !haveInTarget.has(v));
+    if (missingVals.length === 0) continue;
+
+    // Reveal ONLY ONE item in this clue! For split squares, prefer revealing the non-shared item first
+    // so the shared half can still be deduced from its matching colored border!
+    const targetVal =
+      missingVals.find((v) => countValInRow(tRow, v) === 1) ?? missingVals[0];
+    const helpsItems = isTargetSplit ? [{ key: targetKey, value: targetVal }] : undefined;
+    const anchors = getKnownUniqueAnchors();
+
+    // 1. Duration ratio clue (2x, 3x, 1/2, 1/3)
+    if (tRow === 'duration' && !isTargetSplit) {
+      const tDays = DURATION_DAYS[targetVal as DurationId];
+      const knownDurCol = Array.from({ length: colCount }, (_, c) => c).find((c) => {
+        if (c === tCol) return false;
+        const k = makeCellKey('duration', c);
+        if (!isFullyKnown(k)) return false;
+        const kSol = solution.duration![c];
+        if (isSplitSolution(kSol)) return false;
+        const d = DURATION_DAYS[kSol as DurationId];
+        return d * 2 === tDays || d * 3 === tDays || tDays * 2 === d || tDays * 3 === d;
+      });
+
+      if (knownDurCol !== undefined) {
+        const kDays = DURATION_DAYS[solution.duration![knownDurCol] as DurationId];
+        const relation =
+          tDays === kDays * 2
+            ? 'twice'
+            : tDays === kDays * 3
+            ? 'three times'
+            : tDays * 2 === kDays
+            ? 'half of'
+            : 'a third of';
+        const colAnchor = anchors.find((a) => a.col === knownDurCol && a.row !== 'duration');
+        const targetColAnchor = anchors.find((a) => a.col === tCol && a.row !== 'duration');
+
+        const tokens: ClueToken[] =
+          targetColAnchor && colAnchor
+            ? [
+                { type: 'item', row: targetColAnchor.row, id: targetColAnchor.val },
+                { type: 'text', value: `'s trip is ${relation} ` },
+                { type: 'item', row: colAnchor.row, id: colAnchor.val },
+                { type: 'text', value: "'s." },
+              ]
+            : [
+                { type: 'column', colIndex: tCol, label: `${columnNames[tCol]}'s` },
+                { type: 'text', value: ` trip is ${relation} ` },
+                { type: 'column', colIndex: knownDurCol, label: `${columnNames[knownDurCol]}'s` },
+                { type: 'text', value: '.' },
+              ];
+
+        const helps: CellKey[] = [targetKey, makeCellKey('duration', knownDurCol)];
+        if (targetColAnchor && colAnchor) {
+          helps.push(targetColAnchor.key, colAnchor.key);
+        }
+
+        generatedClues.push({
+          id: `g${id}-c${clueCounter++}`,
+          tokens,
+          helpsCells: Array.from(new Set(helps)),
+        });
+        placeValueEverywhereInRow(tRow, targetVal);
+        propagateFree();
+        continue;
+      }
+    }
+
+    // 2. SANDWICH / BETWEEN clue (reveals ONLY ONE item!)
+    if (tCol > 0 && tCol < colCount - 1 && rng() < 0.32) {
+      const leftAnchors = anchors.filter((a) => a.col === tCol - 1);
+      const rightAnchors = anchors.filter((a) => a.col === tCol + 1);
+      if (leftAnchors.length > 0 && rightAnchors.length > 0) {
+        const leftA = leftAnchors[Math.floor(rng() * leftAnchors.length)];
+        const rightA = rightAnchors[Math.floor(rng() * rightAnchors.length)];
+        generatedClues.push({
+          id: `g${id}-c${clueCounter++}`,
+          tokens: buildSingleFactBetweenClue(
+            bp,
+            leftA.row,
+            leftA.val,
+            rightA.row,
+            rightA.val,
+            tRow,
+            targetVal,
+            isTargetSplit
+          ),
+          helpsCells: Array.from(new Set([leftA.key, rightA.key, targetKey])),
+          helpsItems,
+        });
+        placeValueEverywhereInRow(tRow, targetVal);
+        propagateFree();
+        continue;
+      }
+    }
+
+    // 3. END + EXCLUSION clue (reveals ONLY ONE item!)
+    if ((tCol === 0 || tCol === colCount - 1) && rng() < 0.34) {
+      const otherEnd = tCol === 0 ? colCount - 1 : 0;
+      const otherEndKey = makeCellKey(tRow, otherEnd);
+      if (isFullyKnown(otherEndKey)) {
+        const halfWord = tCol === 0 ? 'right' : 'left';
+        generatedClues.push({
+          id: `g${id}-c${clueCounter++}`,
+          tokens: isTargetSplit
+            ? [
+                { type: 'item', row: tRow, id: targetVal },
+                { type: 'text', value: ` is in the end split square — not in the ${halfWord} half.` },
+              ]
+            : [
+                { type: 'item', row: tRow, id: targetVal },
+                { type: 'text', value: ` is at one of the ends — not in the ${halfWord} half.` },
+              ],
+          helpsCells: [targetKey, otherEndKey],
+          helpsItems,
+        });
+        placeValueEverywhereInRow(tRow, targetVal);
+        propagateFree();
+        continue;
+      }
+    }
+
+    // 4. CROSS-ROW SPATIAL NEIGHBOR clue (1-hop or 2-hop, reveals ONLY ONE item!)
+    const neighborAnchors = anchors.filter(
+      (a) => a.col !== tCol && Math.abs(tCol - a.col) <= 2
+    );
+    if (neighborAnchors.length > 0 && rng() < 0.54) {
+      const immediate = neighborAnchors.filter((a) => Math.abs(tCol - a.col) === 1);
+      const poolChoice = immediate.length > 0 && rng() < 0.68 ? immediate : neighborAnchors;
+      const anchor = poolChoice[Math.floor(rng() * poolChoice.length)];
+      const diff = tCol - anchor.col;
+
+      generatedClues.push({
+        id: `g${id}-c${clueCounter++}`,
+        tokens: buildSingleFactNeighborClue(
+          bp,
+          anchor.row,
+          anchor.val,
+          tRow,
+          targetVal,
+          isTargetSplit,
+          diff,
+          rng
+        ),
+        helpsCells: Array.from(new Set([anchor.key, targetKey])),
+        helpsItems,
+      });
+      placeValueEverywhereInRow(tRow, targetVal);
+      propagateFree();
+      continue;
+    }
+
+    // 5. Same-column single-fact clue (reveals ONLY ONE item!)
+    const sameColAnchors = anchors.filter((a) => a.col === tCol && a.row !== tRow);
+    if (sameColAnchors.length > 0) {
+      const anchor = sameColAnchors[Math.floor(rng() * sameColAnchors.length)];
+      generatedClues.push({
+        id: `g${id}-c${clueCounter++}`,
+        tokens: buildSingleFactSameColClue(
+          theme,
+          anchor.row,
+          anchor.val,
+          tRow,
+          targetVal,
+          isTargetSplit,
+          rng
+        ),
+        helpsCells: [anchor.key, targetKey],
+        helpsItems,
+      });
+      placeValueEverywhereInRow(tRow, targetVal);
+      propagateFree();
+      continue;
+    }
+
+    // 6. Farther spatial anchor clue (reveals ONLY ONE item!)
+    const anyOtherAnchors = anchors.filter((a) => a.col !== tCol);
+    if (anyOtherAnchors.length > 0) {
+      const anchor = anyOtherAnchors[Math.floor(rng() * anyOtherAnchors.length)];
+      const diff = tCol - anchor.col;
+      generatedClues.push({
+        id: `g${id}-c${clueCounter++}`,
+        tokens: buildSingleFactNeighborClue(
+          bp,
+          anchor.row,
+          anchor.val,
+          tRow,
+          targetVal,
+          isTargetSplit,
+          diff,
+          rng
+        ),
+        helpsCells: Array.from(new Set([anchor.key, targetKey])),
+        helpsItems,
+      });
+      placeValueEverywhereInRow(tRow, targetVal);
+      propagateFree();
+      continue;
+    }
+
+    // 7. Rare fallback single-item clue
+    generatedClues.push({
+      id: `g${id}-c${clueCounter++}`,
+      tokens: isTargetSplit
+        ? [
+            { type: 'text', value: 'One half of ' },
+            { type: 'column', colIndex: tCol, label: `${columnNames[tCol]}'s` },
+            { type: 'text', value: ' split square is ' },
+            { type: 'item', row: tRow, id: targetVal },
+            { type: 'text', value: '.' },
+          ]
+        : [
+            { type: 'column', colIndex: tCol, label: columnNames[tCol] },
+            { type: 'text', value: ' has ' },
+            { type: 'item', row: tRow, id: targetVal },
+            { type: 'text', value: '.' },
+          ],
+      helpsCells: [targetKey],
+      helpsItems,
+    });
+    placeValueEverywhereInRow(tRow, targetVal);
+    propagateFree();
+  }
+
+  const [ruleCard, ...deductionCards] = generatedClues;
+  const finalClues = [ruleCard, ...shuffle(deductionCards, rng)];
+
+  const titlePool = isHard ? bp.hardTitles : bp.titles;
+  const baseTitle = titlePool[(id + Math.floor(id / 5)) % titlePool.length];
+  const difficulty: PuzzleLevel['difficulty'] = isHard
+    ? 'Hard'
+    : id <= 3
+    ? 'Warmup'
+    : id <= 25
+    ? 'Standard'
+    : 'Tricky';
+
+  return {
+    id,
+    theme,
+    themeLabel: bp.themeLabel,
+    title: baseTitle,
+    subtitle: `${bp.themeLabel} · ${colCount} Columns · ${isHard ? 'Hard Challenge' : difficulty}`,
+    difficulty,
+    isHardLevel: isHard,
+    columnNames,
+    rows,
+    options,
+    solution,
+    initialRevealed,
+    locks,
+    maxHearts: isHard ? 2 : 3,
+    rewardCoins: isHard
+      ? 140 + Math.min(60, Math.floor(id / 10) * 5)
+      : 65 + Math.min(40, Math.floor(id / 15) * 5),
+    clues: finalClues,
+  };
+}

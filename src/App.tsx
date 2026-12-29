@@ -1,0 +1,1022 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Flame, HelpCircle, Map, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { PUZZLE_LEVELS, TOTAL_LEVELS, getLevelById } from './data/puzzles';
+import {
+  CellKey,
+  CellValue,
+  ClueDefinition,
+  GameState,
+  LevelSaveState,
+  PlayerProgress,
+  PuzzleLevel,
+  getSolutionValues,
+  isSplitSolution,
+  makeCellKey,
+  parseCellKey,
+} from './types/game';
+import { sound } from './utils/sound';
+import { CoinIcon, HeartIcon } from './components/GameIcons';
+import { ROW_LABELS, THEME_STYLE, getUnifiedItemMeta } from './components/ScenarioIcons';
+import { RocketGrid } from './components/RocketGrid';
+import { ChoiceDock } from './components/ChoiceDock';
+import { ClueBoard } from './components/ClueBoard';
+import {
+  HowToPlayModal,
+  LevelSelectModal,
+  OutOfHeartsModal,
+  TitleScreen,
+  VictoryModal,
+} from './components/Modals';
+
+const STORAGE_KEY = 'picture_perfect_progress_v3';
+const HINT_COST = 30;
+const REFILL_COST = 50;
+
+const DEFAULT_PROGRESS: PlayerProgress = {
+  coins: 250,
+  freeHints: 3,
+  erasers: 3,
+  completedLevels: {},
+  currentLevelId: 1,
+  soundEnabled: true,
+  levelSaves: {},
+};
+
+function loadProgress(): PlayerProgress {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return DEFAULT_PROGRESS;
+    const parsed = JSON.parse(raw) as Partial<PlayerProgress>;
+    return {
+      ...DEFAULT_PROGRESS,
+      ...parsed,
+      completedLevels: parsed.completedLevels ?? {},
+      levelSaves: parsed.levelSaves ?? {},
+    };
+  } catch {
+    return DEFAULT_PROGRESS;
+  }
+}
+
+function getLevelTotalRequiredItems(lvl: PuzzleLevel): number {
+  let count = 0;
+  for (const row of lvl.rows) {
+    for (let col = 0; col < lvl.columnNames.length; col++) {
+      count += getSolutionValues(lvl.solution[row]?.[col]).length;
+    }
+  }
+  return count;
+}
+
+function countSolvedItems(
+  lvl: PuzzleLevel,
+  revealedItems: Partial<Record<CellKey, CellValue[]>>
+): number {
+  let count = 0;
+  for (const row of lvl.rows) {
+    for (let col = 0; col < lvl.columnNames.length; col++) {
+      const key = makeCellKey(row, col);
+      count += revealedItems[key]?.length ?? 0;
+    }
+  }
+  return count;
+}
+
+function isCellFullySolved(
+  lvl: PuzzleLevel,
+  revealedItems: Partial<Record<CellKey, CellValue[]>>,
+  key: CellKey
+): boolean {
+  const { row, col } = parseCellKey(key);
+  const solVals = getSolutionValues(lvl.solution[row]?.[col]);
+  if (solVals.length === 0) return true;
+  return (revealedItems[key]?.length ?? 0) >= solVals.length;
+}
+
+/**
+ * Auto-checks every clue whose deduced cells are now completely solved on the board!
+ * When the entire puzzle is solved, also checks off any remaining general/summary clues.
+ */
+function mergeAutoCheckedClues(
+  lvl: PuzzleLevel,
+  revealedItems: Partial<Record<CellKey, CellValue[]>>,
+  existingChecked: string[],
+  isBoardComplete: boolean
+): string[] {
+  const nextSet = new Set<string>(existingChecked);
+
+  for (const clue of lvl.clues) {
+    if (nextSet.has(clue.id)) continue;
+    if (isBoardComplete) {
+      nextSet.add(clue.id);
+      continue;
+    }
+    if (clue.helpsItems && clue.helpsItems.length > 0) {
+      const allItemsPlaced = clue.helpsItems.every((hi) =>
+        (revealedItems[hi.key] ?? []).includes(hi.value)
+      );
+      if (allItemsPlaced) {
+        nextSet.add(clue.id);
+      }
+      continue;
+    }
+    if (clue.helpsCells && clue.helpsCells.length > 0) {
+      const allSatisfied = clue.helpsCells.every((ck) =>
+        isCellFullySolved(lvl, revealedItems, ck)
+      );
+      if (allSatisfied) {
+        nextSet.add(clue.id);
+      }
+    }
+  }
+
+  return Array.from(nextSet);
+}
+
+function createFreshLevelState(levelId: number): LevelSaveState {
+  const lvl = getLevelById(levelId);
+  const revealedItems: Partial<Record<CellKey, CellValue[]>> = {};
+
+  for (const key of lvl.initialRevealed) {
+    const { row, col } = parseCellKey(key);
+    const vals = getSolutionValues(lvl.solution[row]?.[col]);
+    if (vals.length > 0) {
+      revealedItems[key] = [...vals];
+    }
+  }
+
+  return {
+    revealedItems,
+    checkedClues: [],
+    eliminated: {},
+    hearts: lvl.maxHearts,
+    correctPlacements: 0,
+    unlockedOverrides: [],
+    mistakes: 0,
+  };
+}
+
+export default function App() {
+  const [progress, setProgress] = useState<PlayerProgress>(() => loadProgress());
+  const [gameState, setGameState] = useState<GameState>('TITLE_MENU');
+  const [activeLevelId, setActiveLevelId] = useState<number>(() => progress.currentLevelId || 1);
+
+  const level = useMemo(() => getLevelById(activeLevelId), [activeLevelId]);
+  const themeStyle = THEME_STYLE[level.theme];
+
+  const [levelState, setLevelState] = useState<LevelSaveState>(() => {
+    const saved = progress.levelSaves[activeLevelId];
+    return saved && saved.revealedItems ? saved : createFreshLevelState(activeLevelId);
+  });
+
+  const [selectedCell, setSelectedCell] = useState<CellKey | null>(null);
+  const [notesMode, setNotesMode] = useState(false);
+  const [shakingCell, setShakingCell] = useState<CellKey | null>(null);
+  const [justSolvedCells, setJustSolvedCells] = useState<Set<CellKey>>(new Set());
+  const [justUnlockedCells, setJustUnlockedCells] = useState<Set<CellKey>>(new Set());
+  const [hintCell, setHintCell] = useState<CellKey | null>(null);
+  const [highlightedClueId, setHighlightedClueId] = useState<string | null>(null);
+  const [hintMessage, setHintMessage] = useState<string | null>(null);
+  const [hoveredClue, setHoveredClue] = useState<ClueDefinition | null>(null);
+  const [lastCoinsEarned, setLastCoinsEarned] = useState(0);
+
+  const [showLevelModal, setShowLevelModal] = useState(false);
+  const [showHowToPlay, setShowHowToPlay] = useState(false);
+
+  const timersRef = useRef<number[]>([]);
+
+  const scheduleTimeout = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(fn, ms);
+    timersRef.current.push(id);
+    return id;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      timersRef.current.forEach((id) => clearTimeout(id));
+    };
+  }, []);
+
+  useEffect(() => {
+    sound.enabled = progress.soundEnabled;
+  }, [progress.soundEnabled]);
+
+  useEffect(() => {
+    try {
+      const toStore: PlayerProgress = {
+        ...progress,
+        currentLevelId: activeLevelId,
+        levelSaves: {
+          ...progress.levelSaves,
+          [activeLevelId]: levelState,
+        },
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(toStore));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [progress, activeLevelId, levelState]);
+
+  const checkedCluesSet = useMemo(
+    () => new Set<string>(levelState.checkedClues),
+    [levelState.checkedClues]
+  );
+  const unlockedOverrideSet = useMemo(
+    () => new Set<CellKey>(levelState.unlockedOverrides),
+    [levelState.unlockedOverrides]
+  );
+
+  const getLockRemaining = useCallback(
+    (key: CellKey): number => {
+      if (unlockedOverrideSet.has(key)) return 0;
+      const baseLock = level.locks[key];
+      if (!baseLock) return 0;
+      return Math.max(0, baseLock - levelState.correctPlacements);
+    },
+    [level.locks, levelState.correctPlacements, unlockedOverrideSet]
+  );
+
+  const totalRequiredItems = useMemo(() => getLevelTotalRequiredItems(level), [level]);
+  const solvedItemCount = useMemo(
+    () => countSolvedItems(level, levelState.revealedItems),
+    [level, levelState.revealedItems]
+  );
+
+  const highlightedCols = useMemo(() => {
+    const cols = new Set<number>();
+    if (!hoveredClue) return cols;
+    hoveredClue.tokens.forEach((tok) => {
+      if (tok.type === 'column') cols.add(tok.colIndex);
+    });
+    return cols;
+  }, [hoveredClue]);
+
+  const clearTransientFeedback = useCallback(() => {
+    setShakingCell(null);
+    setJustSolvedCells(new Set());
+    setJustUnlockedCells(new Set());
+    setHintCell(null);
+    setHighlightedClueId(null);
+    setHintMessage(null);
+  }, []);
+
+  const startLevel = useCallback(
+    (levelId: number, forceFresh = false) => {
+      sound.tap();
+      clearTransientFeedback();
+      setNotesMode(false);
+      setActiveLevelId(levelId);
+      setShowLevelModal(false);
+
+      const saved = !forceFresh ? progress.levelSaves[levelId] : undefined;
+      const nextState =
+        saved && saved.revealedItems && saved.hearts > 0
+          ? saved
+          : createFreshLevelState(levelId);
+
+      const targetLvl = getLevelById(levelId);
+      const targetRequired = getLevelTotalRequiredItems(targetLvl);
+      const savedSolved = countSolvedItems(targetLvl, nextState.revealedItems);
+      const finalState =
+        savedSolved >= targetRequired ? createFreshLevelState(levelId) : nextState;
+
+      setLevelState(finalState);
+      setGameState('PLAYING');
+      setSelectedCell(null);
+    },
+    [clearTransientFeedback, progress.levelSaves]
+  );
+
+  const handleSelectCell = useCallback(
+    (key: CellKey) => {
+      sound.tap();
+      setSelectedCell((prev) => (prev === key ? null : key));
+      if (hintCell === key) {
+        setHintCell(null);
+      }
+    },
+    [hintCell]
+  );
+
+  const applyCorrectReveal = useCallback(
+    (key: CellKey, specificValue?: CellValue, isFromHint = false) => {
+      const { row, col } = parseCellKey(key);
+      const cellSol = level.solution[row]?.[col];
+      const solVals = getSolutionValues(cellSol);
+      if (solVals.length === 0) return;
+
+      const isSplit = isSplitSolution(cellSol);
+      const nextRevealedItems: Partial<Record<CellKey, CellValue[]>> = {
+        ...levelState.revealedItems,
+      };
+      const keysToAnimate: CellKey[] = [];
+      let newlyPlacedCount = 0;
+
+      // Determine the item being placed into the clicked square
+      const existingInClicked = nextRevealedItems[key] ?? [];
+      const valToPlace =
+        specificValue &&
+        solVals.includes(specificValue) &&
+        !existingInClicked.includes(specificValue)
+          ? specificValue
+          : solVals.find((v) => !existingInClicked.includes(v));
+
+      if (!valToPlace) return;
+
+      // Place valToPlace into this square AND auto-fill into EVERY other square in the same row
+      // (whether single cell OR 2-object split square!) that shares this exact item!
+      const rowSol = level.solution[row] ?? [];
+      rowSol.forEach((partnerSol, cIdx) => {
+        const partnerVals = getSolutionValues(partnerSol);
+        if (!partnerVals.includes(valToPlace)) return;
+
+        const partnerKey = makeCellKey(row, cIdx);
+        const currentPlaced = nextRevealedItems[partnerKey] ?? [];
+        if (currentPlaced.includes(valToPlace)) return;
+
+        nextRevealedItems[partnerKey] = [...currentPlaced, valToPlace];
+        keysToAnimate.push(partnerKey);
+        newlyPlacedCount++;
+      });
+
+      if (newlyPlacedCount === 0) return;
+
+      const nextPlacements = levelState.correctPlacements + newlyPlacedCount;
+      const newlyUnlocked = new Set<CellKey>();
+      const nextUnlockedOverrides = [...levelState.unlockedOverrides];
+
+      // If any matching partner square (single or split) was locked behind a padlock, pop it open so the newly appeared object is visible!
+      keysToAnimate.forEach((rk) => {
+        if (
+          level.locks[rk] &&
+          !unlockedOverrideSet.has(rk) &&
+          (level.locks[rk] ?? 0) - levelState.correctPlacements > 0
+        ) {
+          newlyUnlocked.add(rk);
+          nextUnlockedOverrides.push(rk);
+        }
+      });
+
+      // Detect any other padlocks on the board that just hit 0
+      (Object.keys(level.locks) as CellKey[]).forEach((lockKey) => {
+        const threshold = level.locks[lockKey];
+        if (
+          threshold &&
+          !unlockedOverrideSet.has(lockKey) &&
+          !newlyUnlocked.has(lockKey) &&
+          threshold - levelState.correctPlacements > 0 &&
+          threshold - nextPlacements <= 0
+        ) {
+          newlyUnlocked.add(lockKey);
+        }
+      });
+
+      const nextEliminated: Partial<Record<CellKey, CellValue[]>> = {
+        ...levelState.eliminated,
+      };
+      keysToAnimate.forEach((rk) => {
+        if (isCellFullySolved(level, nextRevealedItems, rk)) {
+          delete nextEliminated[rk];
+        } else {
+          // Keep remaining cross-out notes on a 1/2 split square, removing any placed item from eliminated
+          const placedNow = nextRevealedItems[rk] ?? [];
+          const prevElim = nextEliminated[rk];
+          if (prevElim) {
+            nextEliminated[rk] = prevElim.filter((v) => !placedNow.includes(v));
+          }
+        }
+      });
+
+      const nextSolvedTotal = countSolvedItems(level, nextRevealedItems);
+      const isBoardComplete = nextSolvedTotal >= totalRequiredItems;
+
+      // Auto-check off any clue cards whose answers are now solved on the board!
+      const nextCheckedClues = mergeAutoCheckedClues(
+        level,
+        nextRevealedItems,
+        levelState.checkedClues,
+        isBoardComplete
+      );
+
+      const updatedLevelState: LevelSaveState = {
+        ...levelState,
+        revealedItems: nextRevealedItems,
+        checkedClues: nextCheckedClues,
+        correctPlacements: nextPlacements,
+        unlockedOverrides: nextUnlockedOverrides,
+        eliminated: nextEliminated,
+      };
+
+      setLevelState(updatedLevelState);
+      setJustSolvedCells(new Set<CellKey>(keysToAnimate));
+      scheduleTimeout(() => setJustSolvedCells(new Set()), 480);
+
+      if (newlyUnlocked.size > 0) {
+        setJustUnlockedCells(newlyUnlocked);
+        sound.unlock();
+        scheduleTimeout(() => setJustUnlockedCells(new Set()), 750);
+      } else if (!isFromHint) {
+        sound.correct();
+      }
+
+      if (isBoardComplete) {
+        const perfectBonus = levelState.hearts === level.maxHearts ? 25 : 0;
+        const alreadySolved = Boolean(progress.completedLevels[level.id]);
+        const earned = alreadySolved
+          ? Math.round(level.rewardCoins * 0.4)
+          : level.rewardCoins + perfectBonus;
+
+        setLastCoinsEarned(earned);
+        setSelectedCell(null);
+        setHintMessage(null);
+        setHighlightedClueId(null);
+
+        setProgress((prev) => {
+          const prevRecord = prev.completedLevels[level.id];
+          const bestHearts = prevRecord
+            ? Math.max(prevRecord.bestHearts, updatedLevelState.hearts)
+            : updatedLevelState.hearts;
+          return {
+            ...prev,
+            coins: prev.coins + earned,
+            erasers: alreadySolved ? prev.erasers : prev.erasers + 1,
+            completedLevels: {
+              ...prev.completedLevels,
+              [level.id]: { bestHearts, maxHearts: level.maxHearts },
+            },
+          };
+        });
+
+        scheduleTimeout(() => {
+          sound.victory();
+          setGameState('LEVEL_COMPLETE');
+        }, 650);
+        return;
+      }
+
+      // If this was the 1st half of a split square, keep the pop-out open so the player can pick the 2nd item right away!
+      if (isSplit && !isCellFullySolved(level, nextRevealedItems, key)) {
+        setSelectedCell(key);
+      } else {
+        setSelectedCell(null);
+      }
+    },
+    [
+      level,
+      levelState,
+      progress.completedLevels,
+      scheduleTimeout,
+      totalRequiredItems,
+      unlockedOverrideSet,
+    ]
+  );
+
+  const handlePickOption = useCallback(
+    (value: CellValue) => {
+      if (!selectedCell || gameState !== 'PLAYING') return;
+      if (
+        isCellFullySolved(level, levelState.revealedItems, selectedCell) ||
+        getLockRemaining(selectedCell) > 0
+      ) {
+        return;
+      }
+
+      const placedInCell = levelState.revealedItems[selectedCell] ?? [];
+      if (placedInCell.includes(value)) return;
+
+      const { row, col } = parseCellKey(selectedCell);
+
+      if (notesMode) {
+        sound.eliminate();
+        setLevelState((prev) => {
+          const current = prev.eliminated[selectedCell] ?? [];
+          const next = current.includes(value)
+            ? current.filter((v) => v !== value)
+            : [...current, value];
+          return {
+            ...prev,
+            eliminated: {
+              ...prev.eliminated,
+              [selectedCell]: next,
+            },
+          };
+        });
+        return;
+      }
+
+      const solVals = getSolutionValues(level.solution[row]?.[col]);
+      if (solVals.includes(value)) {
+        setHintCell(null);
+        setHintMessage(null);
+        setHighlightedClueId(null);
+        applyCorrectReveal(selectedCell, value, false);
+      } else {
+        sound.wrong();
+        setShakingCell(selectedCell);
+        scheduleTimeout(() => setShakingCell(null), 380);
+
+        const nextHearts = Math.max(0, levelState.hearts - 1);
+        setLevelState((prev) => {
+          const currentElim = prev.eliminated[selectedCell] ?? [];
+          return {
+            ...prev,
+            hearts: nextHearts,
+            mistakes: prev.mistakes + 1,
+            eliminated: {
+              ...prev.eliminated,
+              [selectedCell]: currentElim.includes(value)
+                ? currentElim
+                : [...currentElim, value],
+            },
+          };
+        });
+
+        if (nextHearts <= 0) {
+          scheduleTimeout(() => setGameState('OUT_OF_HEARTS'), 360);
+        }
+      }
+    },
+    [
+      applyCorrectReveal,
+      gameState,
+      getLockRemaining,
+      level,
+      levelState.hearts,
+      levelState.revealedItems,
+      notesMode,
+      scheduleTimeout,
+      selectedCell,
+    ]
+  );
+
+  const handleToggleClue = useCallback((clueId: string) => {
+    setLevelState((prev) => {
+      const exists = prev.checkedClues.includes(clueId);
+      sound.checkClue(!exists);
+      return {
+        ...prev,
+        checkedClues: exists
+          ? prev.checkedClues.filter((id) => id !== clueId)
+          : [...prev.checkedClues, clueId],
+      };
+    });
+  }, []);
+
+  const handleUseHint = useCallback(() => {
+    if (gameState !== 'PLAYING') return;
+    if (progress.freeHints <= 0 && progress.coins < HINT_COST) return;
+
+    let targetKey: CellKey | null = null;
+    if (
+      selectedCell &&
+      !isCellFullySolved(level, levelState.revealedItems, selectedCell) &&
+      getLockRemaining(selectedCell) === 0
+    ) {
+      targetKey = selectedCell;
+    }
+
+    if (!targetKey) {
+      for (const clue of level.clues) {
+        if (!clue.helpsCells) continue;
+        for (const ck of clue.helpsCells) {
+          if (
+            !isCellFullySolved(level, levelState.revealedItems, ck) &&
+            getLockRemaining(ck) === 0
+          ) {
+            targetKey = ck;
+            break;
+          }
+        }
+        if (targetKey) break;
+      }
+    }
+
+    if (!targetKey) {
+      for (const r of level.rows) {
+        for (let c = 0; c < level.columnNames.length; c++) {
+          const k = makeCellKey(r, c);
+          if (
+            !isCellFullySolved(level, levelState.revealedItems, k) &&
+            getLockRemaining(k) === 0
+          ) {
+            targetKey = k;
+            break;
+          }
+        }
+        if (targetKey) break;
+      }
+    }
+
+    if (!targetKey) return;
+
+    const { row, col } = parseCellKey(targetKey);
+    const solVals = getSolutionValues(level.solution[row]?.[col]);
+    const alreadyPlaced = levelState.revealedItems[targetKey] ?? [];
+    const nextVal = solVals.find((v) => !alreadyPlaced.includes(v));
+    if (!nextVal) return;
+
+    setProgress((prev) =>
+      prev.freeHints > 0
+        ? { ...prev, freeHints: prev.freeHints - 1 }
+        : { ...prev, coins: Math.max(0, prev.coins - HINT_COST) }
+    );
+
+    const matchingClue = level.clues.find((c) => c.helpsCells?.includes(targetKey!));
+    const colName = level.columnNames[col];
+
+    sound.hint();
+    setHighlightedClueId(matchingClue?.id ?? null);
+    setHintCell(targetKey);
+    setHintMessage(
+      `Hint placed ${getUnifiedItemMeta(row, nextVal).name} in ${colName} (${ROW_LABELS[row]})${
+        matchingClue ? ' — see highlighted clue below.' : '.'
+      }`
+    );
+
+    applyCorrectReveal(targetKey, nextVal, true);
+  }, [
+    applyCorrectReveal,
+    gameState,
+    getLockRemaining,
+    level,
+    levelState.revealedItems,
+    progress.coins,
+    progress.freeHints,
+    selectedCell,
+  ]);
+
+  const handleUseEraser = useCallback(() => {
+    if (gameState !== 'PLAYING' || progress.erasers <= 0) return;
+
+    if (selectedCell && getLockRemaining(selectedCell) > 0) {
+      sound.unlock();
+      setProgress((prev) => ({ ...prev, erasers: prev.erasers - 1 }));
+      setLevelState((prev) => ({
+        ...prev,
+        unlockedOverrides: [...prev.unlockedOverrides, selectedCell],
+      }));
+      setJustUnlockedCells(new Set([selectedCell]));
+      scheduleTimeout(() => setJustUnlockedCells(new Set()), 700);
+      setHintMessage('Padlock unlocked early with Magic Eraser!');
+      return;
+    }
+
+    let targetKey: CellKey | null =
+      selectedCell &&
+      !isCellFullySolved(level, levelState.revealedItems, selectedCell) &&
+      getLockRemaining(selectedCell) === 0
+        ? selectedCell
+        : null;
+
+    if (!targetKey) {
+      for (const r of level.rows) {
+        for (let c = 0; c < level.columnNames.length; c++) {
+          const k = makeCellKey(r, c);
+          if (
+            !isCellFullySolved(level, levelState.revealedItems, k) &&
+            getLockRemaining(k) === 0
+          ) {
+            targetKey = k;
+            break;
+          }
+        }
+        if (targetKey) break;
+      }
+    }
+
+    if (!targetKey) return;
+
+    const { row, col } = parseCellKey(targetKey);
+    const solVals = getSolutionValues(level.solution[row]?.[col]);
+    const currentElim = levelState.eliminated[targetKey] ?? [];
+    const wrongCandidates = (level.options[row] ?? []).filter(
+      (opt) => !solVals.includes(opt) && !currentElim.includes(opt)
+    );
+
+    if (wrongCandidates.length === 0) {
+      setHintMessage('Only the correct choices remain for this cell!');
+      return;
+    }
+
+    const toCrossOut = wrongCandidates.slice(0, Math.min(2, wrongCandidates.length));
+    sound.eliminate();
+    setSelectedCell(targetKey);
+    setProgress((prev) => ({ ...prev, erasers: prev.erasers - 1 }));
+    setLevelState((prev) => ({
+      ...prev,
+      eliminated: {
+        ...prev.eliminated,
+        [targetKey!]: [...(prev.eliminated[targetKey!] ?? []), ...toCrossOut],
+      },
+    }));
+    setHintMessage(
+      `Magic Eraser crossed out ${toCrossOut.length} wrong ${
+        toCrossOut.length === 1 ? 'option' : 'options'
+      } for ${level.columnNames[col]}!`
+    );
+  }, [
+    gameState,
+    getLockRemaining,
+    level,
+    levelState.eliminated,
+    levelState.revealedItems,
+    progress.erasers,
+    scheduleTimeout,
+    selectedCell,
+  ]);
+
+  const handleRefillHearts = useCallback(() => {
+    if (progress.coins < REFILL_COST) return;
+    sound.unlock();
+    setProgress((prev) => ({ ...prev, coins: prev.coins - REFILL_COST }));
+    setLevelState((prev) => ({ ...prev, hearts: level.maxHearts }));
+    setGameState('PLAYING');
+  }, [level.maxHearts, progress.coins]);
+
+  useEffect(() => {
+    if (gameState !== 'PLAYING' || showLevelModal || showHowToPlay) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (e.key === 'n' || e.key === 'N') {
+        e.preventDefault();
+        setNotesMode((m) => !m);
+        sound.tap();
+        return;
+      }
+
+      if (selectedCell && ['1', '2', '3', '4', '5'].includes(e.key)) {
+        const idx = Number(e.key) - 1;
+        const { row } = parseCellKey(selectedCell);
+        const opt = level.options[row]?.[idx];
+        if (opt) {
+          e.preventDefault();
+          handlePickOption(opt);
+        }
+        return;
+      }
+
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        e.preventDefault();
+        const current = selectedCell
+          ? parseCellKey(selectedCell)
+          : { row: level.rows[0], col: 0 };
+        let rIdx = level.rows.indexOf(current.row);
+        let cIdx = current.col;
+
+        if (e.key === 'ArrowUp') rIdx = (rIdx - 1 + level.rows.length) % level.rows.length;
+        if (e.key === 'ArrowDown') rIdx = (rIdx + 1) % level.rows.length;
+        if (e.key === 'ArrowLeft')
+          cIdx = (cIdx - 1 + level.columnNames.length) % level.columnNames.length;
+        if (e.key === 'ArrowRight') cIdx = (cIdx + 1) % level.columnNames.length;
+
+        const targetRow = level.rows[rIdx];
+        setSelectedCell(makeCellKey(targetRow, cIdx));
+        sound.tap();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [gameState, handlePickOption, level, selectedCell, showHowToPlay, showLevelModal]);
+
+  if (gameState === 'TITLE_MENU') {
+    return (
+      <>
+        <TitleScreen
+          levels={PUZZLE_LEVELS}
+          progress={progress}
+          onStartLevel={(id) => startLevel(id)}
+          onOpenLevels={() => {
+            sound.tap();
+            setShowLevelModal(true);
+          }}
+          onOpenHowToPlay={() => {
+            sound.tap();
+            setShowHowToPlay(true);
+          }}
+        />
+        {showLevelModal && (
+          <LevelSelectModal
+            levels={PUZZLE_LEVELS}
+            progress={progress}
+            activeLevelId={activeLevelId}
+            onSelectLevel={(id) => startLevel(id)}
+            onClose={() => setShowLevelModal(false)}
+          />
+        )}
+        {showHowToPlay && <HowToPlayModal onClose={() => setShowHowToPlay(false)} />}
+      </>
+    );
+  }
+
+  const hasNextLevel = level.id < TOTAL_LEVELS;
+  const nextIsHard = hasNextLevel && (level.id + 1) % 5 === 0;
+
+  return (
+    <div
+      className={`min-h-screen ${themeStyle.wallpaperClass} flex flex-col transition-colors duration-300`}
+    >
+      {/* Top Game HUD Bar */}
+      <header className="w-full max-w-[1260px] mx-auto px-3 sm:px-6 pt-3 sm:pt-4 pb-2 flex items-start justify-between gap-2">
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              sound.tap();
+              setShowLevelModal(true);
+            }}
+            className="inline-flex items-center gap-1.5 h-10 px-3 sm:px-3.5 rounded-2xl bg-[#8E6443] hover:bg-[#7A5437] text-white font-display font-semibold text-[14px] border-2 border-[#231F20] shadow-[0_3px_0_#231F20] active:translate-y-0.5 transition-all whitespace-nowrap"
+            aria-label="Open 200-level map"
+          >
+            <Map className="w-4 h-4" />
+            <span className="hidden sm:inline">Levels</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => startLevel(level.id, true)}
+            title="Restart this level"
+            aria-label="Restart level"
+            className="w-10 h-10 rounded-2xl bg-white/90 hover:bg-white text-[#496275] hover:text-[#231F20] border-2 border-[#C2D8E6] shadow-[0_2px_0_rgba(148,184,209,0.4)] flex items-center justify-center transition-colors"
+          >
+            <RotateCcw className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Center: Scenario-Colored Level Bar + Hearts */}
+        <div className="flex flex-col items-center">
+          <button
+            type="button"
+            onClick={() => {
+              sound.tap();
+              setShowLevelModal(true);
+            }}
+            className={`inline-flex items-center gap-1.5 px-4 sm:px-6 py-1 rounded-full text-white font-display font-bold text-[14px] sm:text-[17px] tracking-wide border-2 border-[#231F20] shadow-[0_2px_0_#231F20] whitespace-nowrap transition-colors ${
+              level.isHardLevel
+                ? 'bg-[#B91C1C] hover:bg-[#991B1B]'
+                : `${themeStyle.levelPillBg} ${themeStyle.levelPillHover}`
+            }`}
+          >
+            {level.isHardLevel && (
+              <Flame className="w-4 h-4 fill-[#FDE047] text-[#FDE047] shrink-0" />
+            )}
+            <span>
+              Level {level.id} · {level.title}
+            </span>
+          </button>
+          <div
+            className="mt-1.5 flex items-center gap-1.5"
+            aria-label={`${levelState.hearts} of ${level.maxHearts} hearts remaining`}
+          >
+            {Array.from({ length: level.maxHearts }).map((_, idx) => (
+              <HeartIcon key={idx} filled={idx < levelState.hearts} size={23} />
+            ))}
+          </div>
+        </div>
+
+        {/* Right: Coin Balance + Sound + Guide */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div
+            className="h-10 px-3 rounded-full bg-[#242424] border-2 border-[#231F20] text-white flex items-center gap-1.5 shadow-[0_2px_0_rgba(0,0,0,0.2)]"
+            title="Coins earned from solving missions"
+          >
+            <CoinIcon size={21} />
+            <span className="font-display font-bold text-[15px] tabular-nums">
+              {progress.coins.toLocaleString()}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setProgress((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }));
+            }}
+            aria-label={progress.soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
+            title={progress.soundEnabled ? 'Sound On' : 'Sound Off'}
+            className="w-10 h-10 rounded-2xl bg-[#8E6443] hover:bg-[#7A5437] text-white border-2 border-[#231F20] shadow-[0_3px_0_#231F20] active:translate-y-0.5 flex items-center justify-center transition-all"
+          >
+            {progress.soundEnabled ? (
+              <Volume2 className="w-4 h-4" />
+            ) : (
+              <VolumeX className="w-4 h-4 opacity-75" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              sound.tap();
+              setShowHowToPlay(true);
+            }}
+            aria-label="How to play"
+            title="How to play"
+            className="hidden sm:flex w-10 h-10 rounded-2xl bg-white/90 hover:bg-white text-[#496275] hover:text-[#231F20] border-2 border-[#C2D8E6] shadow-[0_2px_0_rgba(148,184,209,0.4)] items-center justify-center transition-colors"
+          >
+            <HelpCircle className="w-5 h-5" />
+          </button>
+        </div>
+      </header>
+
+      {/* Main Responsive Puzzle Workspace */}
+      <main className="flex-1 w-full max-w-[1260px] mx-auto px-3 sm:px-6 pt-2 pb-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+        <div className="lg:col-span-7 flex flex-col">
+          <div className="flex items-center justify-between text-[12.5px] font-extrabold text-[#576F80] mb-1 px-1">
+            <span>{level.subtitle}</span>
+            <span className="tabular-nums">
+              {solvedItemCount}/{totalRequiredItems} solved
+            </span>
+          </div>
+
+          <RocketGrid
+            level={level}
+            revealedItems={levelState.revealedItems}
+            selectedCell={selectedCell}
+            onSelectCell={handleSelectCell}
+            getLockRemaining={getLockRemaining}
+            eliminatedMap={levelState.eliminated}
+            shakingCell={shakingCell}
+            justSolvedCells={justSolvedCells}
+            justUnlockedCells={justUnlockedCells}
+            hintCell={hintCell}
+            highlightedCols={highlightedCols}
+            isCelebrating={gameState === 'LEVEL_COMPLETE'}
+          />
+
+          <ChoiceDock
+            level={level}
+            selectedCell={selectedCell}
+            revealedItems={levelState.revealedItems}
+            getLockRemaining={getLockRemaining}
+            eliminatedList={selectedCell ? levelState.eliminated[selectedCell] ?? [] : []}
+            notesMode={notesMode}
+            onToggleNotesMode={() => {
+              sound.tap();
+              setNotesMode((m) => !m);
+            }}
+            onPickOption={handlePickOption}
+            onUnlockWithEraser={handleUseEraser}
+            erasersLeft={progress.erasers}
+            onCloseSelection={() => setSelectedCell(null)}
+          />
+        </div>
+
+        <div className="lg:col-span-5 lg:pt-6">
+          <ClueBoard
+            level={level}
+            checkedClues={checkedCluesSet}
+            onToggleClue={handleToggleClue}
+            onHoverClue={setHoveredClue}
+            highlightedClueId={highlightedClueId}
+            onUseHint={handleUseHint}
+            onUseEraser={handleUseEraser}
+            freeHints={progress.freeHints}
+            hintCost={HINT_COST}
+            coins={progress.coins}
+            erasers={progress.erasers}
+            hintMessage={hintMessage}
+          />
+        </div>
+      </main>
+
+      {/* Modals */}
+      {showLevelModal && (
+        <LevelSelectModal
+          levels={PUZZLE_LEVELS}
+          progress={progress}
+          activeLevelId={activeLevelId}
+          onSelectLevel={(id) => startLevel(id)}
+          onClose={() => setShowLevelModal(false)}
+        />
+      )}
+
+      {showHowToPlay && <HowToPlayModal onClose={() => setShowHowToPlay(false)} />}
+
+      {gameState === 'LEVEL_COMPLETE' && (
+        <VictoryModal
+          level={level}
+          heartsRemaining={levelState.hearts}
+          coinsEarned={lastCoinsEarned}
+          hasNextLevel={hasNextLevel}
+          nextIsHard={nextIsHard}
+          onNextLevel={() => startLevel(level.id + 1)}
+          onReplay={() => startLevel(level.id, true)}
+          onOpenLevels={() => {
+            setGameState('PLAYING');
+            setShowLevelModal(true);
+          }}
+        />
+      )}
+
+      {gameState === 'OUT_OF_HEARTS' && (
+        <OutOfHeartsModal
+          coins={progress.coins}
+          refillCost={REFILL_COST}
+          onRefillWithCoins={handleRefillHearts}
+          onRestartLevel={() => startLevel(level.id, true)}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,552 @@
+import React, { useMemo, useState } from 'react';
+import { X, Play, RotateCcw, Map, HelpCircle, Check, Sparkles, Flame } from 'lucide-react';
+import { PlayerProgress, PuzzleLevel, ScenarioTheme } from '../types/game';
+import { CoinIcon, HeartIcon, LiveRocketPortrait, PadlockIcon } from './GameIcons';
+import {
+  LiveArchitectPortrait,
+  LiveCafePortrait,
+  LivePotionPortrait,
+} from './ScenarioIcons';
+
+interface TitleScreenProps {
+  levels: PuzzleLevel[];
+  progress: PlayerProgress;
+  onStartLevel: (levelId: number) => void;
+  onOpenLevels: () => void;
+  onOpenHowToPlay: () => void;
+}
+
+export const TitleScreen: React.FC<TitleScreenProps> = ({
+  levels,
+  progress,
+  onStartLevel,
+  onOpenLevels,
+  onOpenHowToPlay,
+}) => {
+  const completedCount = Object.keys(progress.completedLevels).length;
+  const resumeLevel =
+    levels.find((l) => l.id === progress.currentLevelId) ?? levels[0];
+
+  return (
+    <div className="min-h-screen sky-wallpaper flex flex-col items-center justify-center px-4 py-8">
+      <div className="w-full max-w-[820px] rounded-3xl bg-white/94 border-[3px] border-[#231F20] shadow-[0_8px_0_rgba(35,31,32,0.16)] p-6 sm:p-10 text-center">
+        {/* All 4 Scenarios Live Showcase */}
+        <div className="flex items-center justify-center gap-3 sm:gap-5 mb-6">
+          <LiveRocketPortrait color="red" astronaut="maya" destination="rosalia" colIndex={0} />
+          <LiveArchitectPortrait person="haruto" experience="senior" building="school" problem="crack" colIndex={1} />
+          <LiveCafePortrait barista="hana" apron="green" drink="matcha" pastry="croissant" colIndex={2} />
+          <LivePotionPortrait alchemist="rowan" flask="purple" ingredient="starlight" effect="flight" colIndex={3} />
+        </div>
+
+        <h1 className="font-display font-bold text-[38px] sm:text-[50px] leading-[1.06] text-[#2B2524] tracking-tight text-balance">
+          Picture Perfect
+        </h1>
+        <p className="mt-2.5 text-[15px] sm:text-[17px] font-bold text-[#526878] max-w-[560px] mx-auto leading-relaxed">
+          200 visual logic puzzles across Space Rockets, City Architects, Cozy Cafés, and Potion Shops — with a Hard challenge every 5 levels.
+        </p>
+
+        {/* Primary & Featured Scenario Launchers */}
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => onStartLevel(resumeLevel.id)}
+            className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-2xl bg-[#D94A4A] hover:bg-[#C63B3B] text-white font-display font-bold text-[18px] border-[3px] border-[#231F20] shadow-[0_4px_0_#231F20] active:translate-y-0.5 active:shadow-[0_2px_0_#231F20] transition-all whitespace-nowrap"
+          >
+            <Play className="w-5 h-5 fill-white" />
+            {completedCount > 0 ? `Continue Level ${resumeLevel.id}` : 'Start Level 1'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onStartLevel(2)}
+            className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-[#F3ECD9] hover:bg-[#EBDDBB] text-[#2C3E50] font-display font-bold text-[15px] border-[3px] border-[#231F20] shadow-[0_4px_0_#231F20] active:translate-y-0.5 transition-all whitespace-nowrap"
+          >
+            City Architects (Lv 2)
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onStartLevel(10)}
+            className="inline-flex items-center gap-1.5 px-5 py-3.5 rounded-2xl bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#991B1B] font-display font-bold text-[15px] border-[3px] border-[#991B1B] shadow-[0_4px_0_#7F1D1D] active:translate-y-0.5 transition-all whitespace-nowrap"
+          >
+            <Flame className="w-4 h-4 fill-[#DC2626] text-[#DC2626]" />
+            Hard Civic Plaza (Lv 10)
+          </button>
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-4 text-[14px] font-extrabold text-[#496275]">
+          <button
+            type="button"
+            onClick={onOpenLevels}
+            className="inline-flex items-center gap-1.5 hover:text-[#231F20] underline-offset-4 hover:underline whitespace-nowrap"
+          >
+            <Map className="w-4 h-4" />
+            Browse All {levels.length} Levels ({completedCount}/{levels.length} solved)
+          </button>
+          <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+          <button
+            type="button"
+            onClick={onOpenHowToPlay}
+            className="inline-flex items-center gap-1.5 hover:text-[#231F20] underline-offset-4 hover:underline whitespace-nowrap"
+          >
+            <HelpCircle className="w-4 h-4" />
+            How to Play
+          </button>
+        </div>
+
+        {/* Concise 3-step visual rules row */}
+        <div className="mt-8 pt-6 border-t border-[#E2EDF4] grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#E6F7F4] border-[2.5px] border-[#0D6E6E] relative flex items-center justify-center font-display font-bold text-[#0D6E6E] shrink-0 overflow-hidden">
+              <span
+                aria-hidden="true"
+                className="absolute top-0 right-0 w-0 h-0 border-t-[10px] border-l-[10px] border-t-[#0D6E6E] border-l-transparent"
+              />
+              =
+            </div>
+            <div>
+              <p className="font-display font-bold text-[14px] text-[#2B2524]">Matching Line Colors</p>
+              <p className="text-[12.5px] font-bold text-[#5D7282] leading-snug mt-0.5">
+                Squares with the same colored border and corner share the exact same answer.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#FEF3C7] border-2 border-[#D97706] flex items-center justify-center shrink-0">
+              <PadlockIcon count={3} className="w-6 h-7" />
+            </div>
+            <div>
+              <p className="font-display font-bold text-[14px] text-[#2B2524]">Unlock Padlocks</p>
+              <p className="text-[12.5px] font-bold text-[#5D7282] leading-snug mt-0.5">
+                Every correct square counts down padlocks until they pop open automatically.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#FEE2E2] border-2 border-[#DC2626] flex items-center justify-center shrink-0">
+              <Flame className="w-5 h-5 text-[#DC2626] fill-[#DC2626]" />
+            </div>
+            <div>
+              <p className="font-display font-bold text-[14px] text-[#2B2524]">Hard Every 5 Levels</p>
+              <p className="text-[12.5px] font-bold text-[#5D7282] leading-snug mt-0.5">
+                Levels 5, 10, 15… up to 200 feature larger boards, 2 hearts, and bigger coin rewards.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+type LevelFilter = 'all' | ScenarioTheme | 'hard';
+
+const CHAPTER_RANGES: Array<{ label: string; start: number; end: number }> = [
+  { label: '1–25', start: 1, end: 25 },
+  { label: '26–50', start: 26, end: 50 },
+  { label: '51–75', start: 51, end: 75 },
+  { label: '76–100', start: 76, end: 100 },
+  { label: '101–125', start: 101, end: 125 },
+  { label: '126–150', start: 126, end: 150 },
+  { label: '151–175', start: 151, end: 175 },
+  { label: '176–200', start: 176, end: 200 },
+];
+
+const THEME_ACCENT: Record<ScenarioTheme, string> = {
+  rocket: 'text-[#C94B4B]',
+  architect: 'text-[#2C6E91]',
+  cafe: 'text-[#A65E38]',
+  potion: 'text-[#6F4AA8]',
+};
+
+interface LevelSelectModalProps {
+  levels: PuzzleLevel[];
+  progress: PlayerProgress;
+  activeLevelId: number;
+  onSelectLevel: (levelId: number) => void;
+  onClose: () => void;
+}
+
+export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
+  levels,
+  progress,
+  activeLevelId,
+  onSelectLevel,
+  onClose,
+}) => {
+  const initialChapter = Math.min(
+    CHAPTER_RANGES.length - 1,
+    Math.floor((activeLevelId - 1) / 25)
+  );
+  const [filter, setFilter] = useState<LevelFilter>('all');
+  const [chapterIdx, setChapterIdx] = useState<number>(initialChapter);
+
+  const visibleLevels = useMemo(() => {
+    if (filter === 'all') {
+      const range = CHAPTER_RANGES[chapterIdx];
+      return levels.slice(range.start - 1, range.end);
+    }
+    if (filter === 'hard') {
+      return levels.filter((l) => l.isHardLevel);
+    }
+    return levels.filter((l) => l.theme === filter);
+  }, [levels, filter, chapterIdx]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-[#1B2630]/55 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-[780px] max-h-[88vh] flex flex-col rounded-3xl bg-[#F4F9FD] border-[3px] border-[#231F20] shadow-[0_10px_0_rgba(0,0,0,0.22)] overflow-hidden animate-pop-in"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 sm:px-6 py-4 bg-white border-b-2 border-[#DCE8F0]">
+          <div>
+            <h2 className="font-display font-bold text-[22px] text-[#2B2524]">
+              200 Mission Campaign
+            </h2>
+            <p className="text-[13px] font-bold text-[#5D7282] tabular-nums">
+              {Object.keys(progress.completedLevels).length} of {levels.length} completed · Hard level every 5th stage
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-10 h-10 rounded-xl bg-[#EEF5F9] hover:bg-[#DCEAF2] flex items-center justify-center text-[#2B2524] transition-colors"
+            aria-label="Close level selector"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Scenario & Hard Filter Bar */}
+        <div className="px-5 py-3 bg-white/80 border-b border-[#DCE8F0] flex flex-col gap-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: 'all', label: 'All (200)' },
+                { id: 'rocket', label: 'Rockets' },
+                { id: 'architect', label: 'Architects' },
+                { id: 'cafe', label: 'Café' },
+                { id: 'potion', label: 'Potions' },
+                { id: 'hard', label: 'Hard (5s)' },
+              ] as Array<{ id: LevelFilter; label: string }>
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setFilter(tab.id)}
+                className={`px-3 py-1.5 rounded-xl font-display font-bold text-[12.5px] whitespace-nowrap transition-colors ${
+                  filter === tab.id
+                    ? tab.id === 'hard'
+                      ? 'bg-[#DC2626] text-white'
+                      : 'bg-[#231F20] text-white'
+                    : 'bg-[#E9F1F7] text-[#475E6E] hover:bg-[#DCE8F2]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* 25-Level Chapter Page Selector when viewing All */}
+          {filter === 'all' && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {CHAPTER_RANGES.map((ch, idx) => (
+                <button
+                  key={ch.label}
+                  type="button"
+                  onClick={() => setChapterIdx(idx)}
+                  className={`px-2.5 py-1 rounded-lg font-display font-bold text-[12px] tabular-nums whitespace-nowrap transition-colors ${
+                    chapterIdx === idx
+                      ? 'bg-[#0D6E6E] text-white'
+                      : 'bg-white border border-[#CBDCE7] text-[#496275] hover:border-[#0D6E6E]'
+                  }`}
+                >
+                  {ch.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Scrollable Level Cards Grid */}
+        <div className="p-4 sm:p-5 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          {visibleLevels.map((lvl) => {
+            const record = progress.completedLevels[lvl.id];
+            const isCurrent = lvl.id === activeLevelId;
+            const hasInProgress = Boolean(progress.levelSaves[lvl.id]);
+            const isHard = Boolean(lvl.isHardLevel);
+
+            return (
+              <button
+                key={lvl.id}
+                type="button"
+                onClick={() => onSelectLevel(lvl.id)}
+                className={`text-left rounded-2xl p-3 sm:p-3.5 border-2 transition-all active:scale-[0.98] ${
+                  isCurrent
+                    ? 'bg-[#E6F7F4] border-[#0D6E6E] shadow-[0_3px_0_rgba(13,110,110,0.22)]'
+                    : isHard
+                    ? 'bg-[#FFF5F5] border-[#DC2626]/70 hover:border-[#B91C1C] shadow-[0_3px_0_rgba(220,38,38,0.16)]'
+                    : 'bg-white border-[#CBDCE7] hover:border-[#0D6E6E] shadow-[0_3px_0_rgba(148,184,209,0.25)]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-display font-bold text-[13px] text-[#2B2524] tabular-nums">
+                    Lv {lvl.id}
+                  </span>
+
+                  {isHard ? (
+                    <span className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#DC2626] whitespace-nowrap">
+                      <Flame className="w-3.5 h-3.5 fill-[#DC2626]" /> HARD
+                    </span>
+                  ) : record ? (
+                    <span className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#15803D]">
+                      <Check className="w-3.5 h-3.5 stroke-[3]" /> Done
+                    </span>
+                  ) : hasInProgress ? (
+                    <span className="text-[11px] font-extrabold text-[#0D6E6E]">Playing</span>
+                  ) : null}
+                </div>
+
+                <p className="mt-1 font-display font-bold text-[14.5px] text-[#2B2524] truncate">
+                  {lvl.title}
+                </p>
+                <p className={`text-[11.5px] font-extrabold mt-0.5 truncate ${THEME_ACCENT[lvl.theme]}`}>
+                  {lvl.themeLabel}
+                </p>
+
+                <div className="mt-2.5 pt-2 border-t border-black/8 flex items-center justify-between">
+                  <div className="flex items-center gap-0.5">
+                    {Array.from({ length: lvl.maxHearts }).map((_, idx) => (
+                      <HeartIcon
+                        key={idx}
+                        filled={record ? idx < record.bestHearts : false}
+                        size={14}
+                      />
+                    ))}
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[11.5px] font-extrabold text-[#9A6B16] tabular-nums">
+                    <CoinIcon size={13} />+{lvl.rewardCoins}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface HowToPlayModalProps {
+  onClose: () => void;
+}
+
+export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => (
+  <div
+    className="fixed inset-0 z-50 bg-[#1B2630]/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+    onClick={onClose}
+  >
+    <div
+      className="w-full max-w-[540px] rounded-3xl bg-white border-[3px] border-[#231F20] shadow-[0_10px_0_rgba(0,0,0,0.22)] overflow-hidden animate-pop-in"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="flex items-center justify-between px-6 py-4 bg-[#F4F9FD] border-b-2 border-[#DCE8F0]">
+        <h2 className="font-display font-bold text-[22px] text-[#2B2524]">How to Play</h2>
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-9 h-9 rounded-xl bg-white border border-[#CBDCE7] hover:bg-[#EEF5F9] flex items-center justify-center"
+          aria-label="Close guide"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      <div className="p-6 space-y-3.5 text-[14px] font-bold text-[#425563] leading-relaxed">
+        <p>
+          <strong className="text-[#231F20]">1. Multiple Scenarios:</strong> Progress through 200 levels rotating across Space Rockets, City Architects, Cozy Cafés, and Potion Shops. Every 5th level (5, 10, 15…) is a <strong>Hard</strong> challenge!
+        </p>
+        <p>
+          <strong className="text-[#231F20]">2. Matching Borders & Split Squares:</strong> Squares with the same colored border and corner share the <strong>exact same answer</strong>. Diagonally split squares hold <strong>two objects</strong> — one in each half!
+        </p>
+        <p>
+          <strong className="text-[#231F20]">3. Clue Pop-ups & Auto-Check:</strong> Tap any parchment clue square to pop it up larger. Clues <strong>automatically check off</strong> once you place their matching answers on the board (or tap their checkbox anytime).
+        </p>
+        <p>
+          <strong className="text-[#231F20]">4. Place, Cross Out & Power-Ups:</strong> Use <strong>Cross Out</strong> mode to mark impossible options safely. Padlocks count down as you solve squares, and the Lightbulb & Eraser help when you&apos;re stuck.
+        </p>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-full mt-2 py-3 rounded-2xl bg-[#0D6E6E] hover:bg-[#095959] text-white font-display font-bold text-[16px] border-2 border-[#231F20] shadow-[0_3px_0_#231F20] active:translate-y-0.5 transition-all"
+        >
+          Got It
+        </button>
+      </div>
+    </div>
+  </div>
+);
+
+interface VictoryModalProps {
+  level: PuzzleLevel;
+  heartsRemaining: number;
+  coinsEarned: number;
+  hasNextLevel: boolean;
+  nextIsHard: boolean;
+  onNextLevel: () => void;
+  onReplay: () => void;
+  onOpenLevels: () => void;
+}
+
+export const VictoryModal: React.FC<VictoryModalProps> = ({
+  level,
+  heartsRemaining,
+  coinsEarned,
+  hasNextLevel,
+  nextIsHard,
+  onNextLevel,
+  onReplay,
+  onOpenLevels,
+}) => (
+  <div className="fixed inset-0 z-50 bg-[#1B2630]/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div className="w-full max-w-[460px] rounded-3xl bg-white border-[3px] border-[#231F20] shadow-[0_10px_0_rgba(0,0,0,0.25)] p-6 sm:p-7 text-center animate-pop-in">
+      <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#FEF3C7] border-2 border-[#231F20] shadow-[0_3px_0_#231F20] mb-3">
+        <Sparkles className="w-7 h-7 text-[#D97706]" />
+      </div>
+
+      <p className="font-display font-bold text-[13px] uppercase tracking-wider text-[#0D6E6E]">
+        Level {level.id} {level.isHardLevel ? '· Hard Cleared!' : 'Complete'}
+      </p>
+      <h2 className="mt-1 font-display font-bold text-[30px] text-[#2B2524] leading-tight">
+        Puzzle Solved!
+      </h2>
+      <p className="mt-1 text-[14px] font-bold text-[#5D7282]">
+        {level.themeLabel} · {level.title}
+      </p>
+
+      <div className="mt-5 rounded-2xl bg-[#F4F9FD] border-2 border-[#DCE8F0] p-4 flex items-center justify-around">
+        <div className="flex flex-col items-center gap-1.5">
+          <span className="text-[12px] font-extrabold text-[#64748B]">Hearts Kept</span>
+          <div className="flex items-center gap-1">
+            {Array.from({ length: level.maxHearts }).map((_, i) => (
+              <HeartIcon key={i} filled={i < heartsRemaining} size={22} />
+            ))}
+          </div>
+        </div>
+        <div className="w-px h-10 bg-[#DCE8F0]" />
+        <div className="flex flex-col items-center gap-1">
+          <span className="text-[12px] font-extrabold text-[#64748B]">Reward</span>
+          <div className="flex items-center gap-1.5 font-display font-bold text-[20px] text-[#B45309] tabular-nums">
+            <CoinIcon size={22} />+{coinsEarned}
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-6 flex flex-col gap-2.5">
+        {hasNextLevel ? (
+          <button
+            type="button"
+            onClick={onNextLevel}
+            className={`w-full py-3.5 rounded-2xl text-white font-display font-bold text-[18px] border-[2.5px] border-[#231F20] shadow-[0_4px_0_#231F20] active:translate-y-0.5 transition-all inline-flex items-center justify-center gap-2 ${
+              nextIsHard
+                ? 'bg-[#DC2626] hover:bg-[#B91C1C]'
+                : 'bg-[#4BB543] hover:bg-[#3EA137]'
+            }`}
+          >
+            {nextIsHard && <Flame className="w-5 h-5 fill-white" />}
+            {nextIsHard
+              ? `Next: Hard Level ${level.id + 1}`
+              : `Next Mission (Level ${level.id + 1})`}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onOpenLevels}
+            className="w-full py-3.5 rounded-2xl bg-[#4BB543] hover:bg-[#3EA137] text-white font-display font-bold text-[18px] border-[2.5px] border-[#231F20] shadow-[0_4px_0_#231F20] active:translate-y-0.5 transition-all"
+          >
+            All 200 Levels Cleared!
+          </button>
+        )}
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={onReplay}
+            className="py-2.5 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#2B2524] font-display font-bold text-[14px] border-2 border-[#CBD5E1] transition-colors"
+          >
+            Play Again
+          </button>
+          <button
+            type="button"
+            onClick={onOpenLevels}
+            className="py-2.5 rounded-xl bg-[#FDF7DF] hover:bg-[#F7EBBF] text-[#3B2E1E] font-display font-bold text-[14px] border-2 border-[#C8A858] transition-colors"
+          >
+            All 200 Levels
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+);
+
+interface OutOfHeartsModalProps {
+  coins: number;
+  refillCost: number;
+  onRefillWithCoins: () => void;
+  onRestartLevel: () => void;
+}
+
+export const OutOfHeartsModal: React.FC<OutOfHeartsModalProps> = ({
+  coins,
+  refillCost,
+  onRefillWithCoins,
+  onRestartLevel,
+}) => {
+  const canAfford = coins >= refillCost;
+  return (
+    <div className="fixed inset-0 z-50 bg-[#1B2630]/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+      <div className="w-full max-w-[420px] rounded-3xl bg-white border-[3px] border-[#231F20] shadow-[0_10px_0_rgba(0,0,0,0.25)] p-6 text-center animate-pop-in">
+        <div className="flex items-center justify-center gap-1.5 mb-3">
+          <HeartIcon filled={false} size={30} />
+          <HeartIcon filled={false} size={30} />
+        </div>
+
+        <h2 className="font-display font-bold text-[26px] text-[#2B2524]">Out of Hearts</h2>
+        <p className="mt-1.5 text-[14px] font-bold text-[#5D7282]">
+          Refill your hearts to keep your current board progress, or restart this mission fresh for free.
+        </p>
+
+        <div className="mt-6 flex flex-col gap-2.5">
+          <button
+            type="button"
+            disabled={!canAfford}
+            onClick={onRefillWithCoins}
+            className={`w-full py-3 rounded-2xl font-display font-bold text-[16px] border-2 border-[#231F20] inline-flex items-center justify-center gap-2 transition-all ${
+              canAfford
+                ? 'bg-[#D94A4A] hover:bg-[#C63B3B] text-white shadow-[0_3px_0_#231F20] active:translate-y-0.5'
+                : 'bg-[#E2E8F0] text-[#94A3B8] border-[#CBD5E1] cursor-not-allowed'
+            }`}
+          >
+            Refill Hearts for <CoinIcon size={18} /> {refillCost}
+          </button>
+
+          <button
+            type="button"
+            onClick={onRestartLevel}
+            className="w-full py-3 rounded-2xl bg-[#F4F9FD] hover:bg-[#E4F0F8] text-[#2B2524] font-display font-bold text-[15px] border-2 border-[#CBDCE7] inline-flex items-center justify-center gap-2 transition-colors"
+          >
+            <RotateCcw className="w-4 h-4" />
+            Restart Level (Free)
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

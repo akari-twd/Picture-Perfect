@@ -1,0 +1,6 @@
+{
+  "name": "Clue Fleet",
+  "description": "A visual logic-grid deduction puzzle game where you piece together clues to assemble rocket fleets, match astronauts, chart planets, and unlock padlocks.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
