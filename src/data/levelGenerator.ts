@@ -217,9 +217,11 @@ function formatColumnName(bp: ScenarioBlueprint, colIdx: number): string {
 }
 
 /**
- * Crisp single-fact neighbor clue: reveals ONLY ONE item (even for a split square, mentions just ONE half!).
+ * Spatial neighbor / distance clue (single-fact).
+ * When `canOmitDirection` is true (only one side at distance |diff| is open!), omits left/right
+ * so the player must check both sides and rule one out!
  */
-function buildSingleFactNeighborClue(
+function buildDeductiveSpatialClue(
   bp: ScenarioBlueprint,
   anchorRow: RowId,
   anchorVal: CellValue,
@@ -227,9 +229,45 @@ function buildSingleFactNeighborClue(
   targetVal: CellValue,
   isTargetSplit: boolean,
   diff: number,
+  canOmitDirection: boolean,
   rng: () => number
 ): ClueToken[] {
   const absDiff = Math.abs(diff);
+
+  if (canOmitDirection && absDiff === 1) {
+    if (isTargetSplit) {
+      return [
+        { type: 'item', row: targetRow, id: targetVal },
+        { type: 'text', value: ' is in a split square right next to ' },
+        { type: 'item', row: anchorRow, id: anchorVal },
+        { type: 'text', value: '.' },
+      ];
+    }
+    return [
+      { type: 'item', row: targetRow, id: targetVal },
+      { type: 'text', value: ' sits right next to ' },
+      { type: 'item', row: anchorRow, id: anchorVal },
+      { type: 'text', value: '.' },
+    ];
+  }
+
+  if (canOmitDirection && absDiff >= 2) {
+    if (isTargetSplit) {
+      return [
+        { type: 'item', row: targetRow, id: targetVal },
+        { type: 'text', value: ` is in a split square ${absDiff} columns away from ` },
+        { type: 'item', row: anchorRow, id: anchorVal },
+        { type: 'text', value: '.' },
+      ];
+    }
+    return [
+      { type: 'item', row: targetRow, id: targetVal },
+      { type: 'text', value: ' and ' },
+      { type: 'item', row: anchorRow, id: anchorVal },
+      { type: 'text', value: ` are ${absDiff} columns apart.` },
+    ];
+  }
+
   const posPhrase =
     diff === 1
       ? 'immediately right of'
@@ -240,23 +278,18 @@ function buildSingleFactNeighborClue(
       : `${absDiff} columns left of`;
 
   if (isTargetSplit) {
-    return rng() < 0.5
-      ? [
-          { type: 'text', value: `One half of the split square ${posPhrase} ` },
-          { type: 'item', row: anchorRow, id: anchorVal },
-          { type: 'text', value: ' is ' },
-          { type: 'item', row: targetRow, id: targetVal },
-          { type: 'text', value: '.' },
-        ]
-      : [
-          { type: 'item', row: targetRow, id: targetVal },
-          { type: 'text', value: ` is in the split square ${posPhrase} ` },
-          { type: 'item', row: anchorRow, id: anchorVal },
-          { type: 'text', value: '.' },
-        ];
+    return [
+      { type: 'item', row: targetRow, id: targetVal },
+      { type: 'text', value: ` is in the split square ${posPhrase} ` },
+      { type: 'item', row: anchorRow, id: anchorVal },
+      { type: 'text', value: '.' },
+    ];
   }
 
-  return rng() < 0.5
+  const isSubjectRow =
+    targetRow === 'person' || targetRow === 'barista' || targetRow === 'alchemist';
+
+  return !isSubjectRow && rng() < 0.5
     ? [
         { type: 'text', value: `The ${bp.subjectNoun} ${posPhrase} ` },
         { type: 'item', row: anchorRow, id: anchorVal },
@@ -272,9 +305,8 @@ function buildSingleFactNeighborClue(
       ];
 }
 
-/** Crisp single-fact sandwich clue: reveals ONLY ONE item right between two anchors */
-function buildSingleFactBetweenClue(
-  bp: ScenarioBlueprint,
+/** Sandwich clue: reveals ONLY ONE item pinned between two anchors */
+function buildBetweenClue(
   leftRow: RowId,
   leftVal: CellValue,
   rightRow: RowId,
@@ -296,25 +328,27 @@ function buildSingleFactBetweenClue(
   }
 
   return [
-    { type: 'text', value: `Right between ` },
+    { type: 'text', value: 'Right between ' },
     { type: 'item', row: leftRow, id: leftVal },
     { type: 'text', value: ' and ' },
     { type: 'item', row: rightRow, id: rightVal },
-    { type: 'text', value: ` is ` },
+    { type: 'text', value: ' is ' },
     { type: 'item', row: targetRow, id: targetVal },
     { type: 'text', value: '.' },
   ];
 }
 
-/** Crisp single-fact same-column clue: reveals ONLY ONE item (never dumps a whole column!) */
-function buildSingleFactSameColClue(
+/**
+ * Same-column cross-row link — ONLY used with NON-STARTER (deduced) anchors
+ * so it is NEVER a 1-click giveaway right under a pre-revealed starter cell!
+ */
+function buildChainedSameColClue(
   theme: ScenarioTheme,
   anchorRow: RowId,
   anchorVal: CellValue,
   targetRow: RowId,
   targetVal: CellValue,
-  isTargetSplit: boolean,
-  rng: () => number
+  isTargetSplit: boolean
 ): ClueToken[] {
   if (isTargetSplit) {
     return [
@@ -326,48 +360,30 @@ function buildSingleFactSameColClue(
     ];
   }
 
-  const variant = Math.floor(rng() * 2);
   if (theme === 'rocket') {
-    return variant === 0
-      ? [
-          { type: 'item', row: targetRow, id: targetVal },
-          { type: 'text', value: ' flies with ' },
-          { type: 'item', row: anchorRow, id: anchorVal },
-          { type: 'text', value: '.' },
-        ]
-      : [
-          { type: 'item', row: anchorRow, id: anchorVal },
-          { type: 'text', value: ' is paired with ' },
-          { type: 'item', row: targetRow, id: targetVal },
-          { type: 'text', value: '.' },
-        ];
-  }
-
-  if (theme === 'architect') {
-    return variant === 0
-      ? [
-          { type: 'item', row: anchorRow, id: anchorVal },
-          { type: 'text', value: ' matches ' },
-          { type: 'item', row: targetRow, id: targetVal },
-          { type: 'text', value: '.' },
-        ]
-      : [
-          { type: 'item', row: targetRow, id: targetVal },
-          { type: 'text', value: ' belongs to ' },
-          { type: 'item', row: anchorRow, id: anchorVal },
-          { type: 'text', value: '.' },
-        ];
-  }
-
-  if (theme === 'cafe') {
     return [
       { type: 'item', row: targetRow, id: targetVal },
-      { type: 'text', value: ' is served with ' },
+      { type: 'text', value: ' travels on the same rocket as ' },
       { type: 'item', row: anchorRow, id: anchorVal },
       { type: 'text', value: '.' },
     ];
   }
-
+  if (theme === 'architect') {
+    return [
+      { type: 'item', row: targetRow, id: targetVal },
+      { type: 'text', value: ' belongs to the same site as ' },
+      { type: 'item', row: anchorRow, id: anchorVal },
+      { type: 'text', value: '.' },
+    ];
+  }
+  if (theme === 'cafe') {
+    return [
+      { type: 'item', row: targetRow, id: targetVal },
+      { type: 'text', value: ' is at the same counter as ' },
+      { type: 'item', row: anchorRow, id: anchorVal },
+      { type: 'text', value: '.' },
+    ];
+  }
   return [
     { type: 'item', row: targetRow, id: targetVal },
     { type: 'text', value: ' shares a shelf with ' },
@@ -378,8 +394,8 @@ function buildSingleFactSameColClue(
 
 /**
  * Deterministically generates a 100% uniquely solvable, lock-safe puzzle level for any id (1..200).
- * Every clue card reveals JUST ONE concise fact (even for 2-object split squares, one half at a time!),
- * with shared-item matching across single & split squares and Hard milestones every 5th stage.
+ * Zero easy giveaways: no rule-filler cards, no direct links to pre-revealed starter cells,
+ * prefers multi-step chains, ambiguous-side neighbor deductions, between clues, and half/end exclusions!
  */
 export function generateProceduralLevel(id: number): PuzzleLevel {
   const rng = createRng(id * 2654435761 + 1013904223);
@@ -410,12 +426,12 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
   const solution: Partial<Record<RowId, CellSolution[]>> = {};
   const options: Partial<Record<RowId, CellValue[]>> = {};
 
-  // Pick rows that get duplicate-value colored-border pairs
+  // Duplicate-value colored-border rows
   const dupEligibleRows = rows.filter((r) => r !== 'duration');
   const dupRowCount = isHard ? Math.min(2, dupEligibleRows.length) : id >= 3 ? 1 : 0;
   const dupRows = new Set<RowId>(shuffle(dupEligibleRows, rng).slice(0, dupRowCount));
 
-  // Pick diagonally split 2-object cells (Hard levels get 1-2 split cells; standard levels >= 6 get 1)
+  // Diagonally split 2-object cells
   const splitCells = new Set<CellKey>();
   if (isHard) {
     if (rows.includes(bp.splitRow) && !dupRows.has(bp.splitRow)) {
@@ -528,7 +544,7 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
     return count;
   };
 
-  // Starting revealed cells: 2 on standard, 3 on hard, preferring unique single cells
+  // Starting revealed cells: lean starters (2 on standard, 2-3 on hard), unique single cells only
   const revealCount = isHard ? 3 : 2;
   const initialRevealed: CellKey[] = [];
   const usedCols = new Set<number>();
@@ -567,7 +583,7 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
   const initialSet = new Set<CellKey>(initialRevealed);
   const emptyCells = playableCells.filter((k) => !initialSet.has(k));
 
-  // Place countdown padlocks on single empty cells
+  // Countdown padlocks on single empty cells
   const locks: Partial<Record<CellKey, number>> = {};
   const lockCount = isHard
     ? Math.min(3, Math.floor(emptyCells.length / 4))
@@ -587,8 +603,7 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
   });
 
   // =========================================================================
-  // SINGLE-FACT FORWARD-DEDUCTION CLUE SYNTHESIZER
-  // Generates crisp, bite-sized clues that reveal ONE item at a time!
+  // HARDER MULTI-STEP DEDUCTIVE CLUE SYNTHESIZER (NO EASY GIVEAWAYS!)
   // =========================================================================
   const knownItems = new Map<CellKey, Set<CellValue>>();
   for (const k of initialRevealed) {
@@ -632,7 +647,6 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
     let changed = true;
     while (changed) {
       changed = false;
-      // 1. Propagate any already-known item to all matching cells in its row (single OR split!)
       for (const r of rows) {
         for (let c = 0; c < colCount; c++) {
           const k = makeCellKey(r, c);
@@ -658,7 +672,6 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
         }
       }
 
-      // 2. Last remaining single cell in a unique row is forced by elimination
       for (const r of rows) {
         const hasSplitOrDup =
           dupRows.has(r) || (solution[r] ?? []).some((s) => isSplitSolution(s));
@@ -678,7 +691,13 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
   };
 
   const getKnownUniqueAnchors = () => {
-    const anchors: Array<{ row: RowId; col: number; val: CellValue; key: CellKey }> = [];
+    const anchors: Array<{
+      row: RowId;
+      col: number;
+      val: CellValue;
+      key: CellKey;
+      isStarter: boolean;
+    }> = [];
     for (const r of rows) {
       for (let c = 0; c < colCount; c++) {
         const k = makeCellKey(r, c);
@@ -686,7 +705,7 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
         const sol = solution[r]?.[c];
         if (!sol || isSplitSolution(sol)) continue;
         if (countValInRow(r, sol) !== 1) continue;
-        anchors.push({ row: r, col: c, val: sol, key: k });
+        anchors.push({ row: r, col: c, val: sol, key: k, isStarter: initialSet.has(k) });
       }
     }
     return anchors;
@@ -694,26 +713,9 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
 
   propagateFree();
 
+  // No easy tutorial/rule filler card — ONLY genuine deduction clues!
   const generatedClues: ClueDefinition[] = [];
   let clueCounter = 1;
-
-  const hasAnyShared = rows.some((r) =>
-    (options[r] ?? []).some((v) => countValInRow(r, v) >= 2)
-  );
-  const hasSplits = splitCells.size > 0;
-  const ruleText =
-    hasAnyShared && hasSplits
-      ? 'Matching colored borders/corners share the same item and fill together!'
-      : hasAnyShared
-      ? 'Matching colored borders share the same item and fill together!'
-      : hasSplits
-      ? 'Split squares hold TWO items — one in each half!'
-      : 'Every item in each row appears once.';
-
-  generatedClues.push({
-    id: `g${id}-rule`,
-    tokens: [{ type: 'text', value: ruleText }],
-  });
 
   let safety = 0;
   while (playableCells.some((k) => !isFullyKnown(k)) && safety < 140) {
@@ -721,7 +723,6 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
     const unlockedUnknown = playableCells.filter((k) => !isFullyKnown(k) && isUnlockedNow(k));
     if (unlockedUnknown.length === 0) break;
 
-    // Prefer solving single cells before split squares when possible so shared items auto-fill into split squares naturally!
     const singleUnknown = unlockedUnknown.filter((k) => !splitCells.has(k));
     const pickPool =
       singleUnknown.length > 0 && rng() < 0.72 ? singleUnknown : unlockedUnknown;
@@ -733,14 +734,17 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
     const missingVals = getSolutionValues(tSol).filter((v) => !haveInTarget.has(v));
     if (missingVals.length === 0) continue;
 
-    // Reveal ONLY ONE item in this clue! For split squares, prefer revealing the non-shared item first
-    // so the shared half can still be deduced from its matching colored border!
+    // Reveal ONLY ONE item in this clue (prefer unique item first on split squares!)
     const targetVal =
       missingVals.find((v) => countValInRow(tRow, v) === 1) ?? missingVals[0];
     const helpsItems = isTargetSplit ? [{ key: targetKey, value: targetVal }] : undefined;
-    const anchors = getKnownUniqueAnchors();
 
-    // 1. Duration ratio clue (2x, 3x, 1/2, 1/3)
+    const allAnchors = getKnownUniqueAnchors();
+    // Strongly prefer DEDUCED (non-starter) anchors to force multi-step chains!
+    const deducedAnchors = allAnchors.filter((a) => !a.isStarter);
+    const preferredAnchors = deducedAnchors.length > 0 ? deducedAnchors : allAnchors;
+
+    // 1. Duration ratio clue (2x, 3x, 1/2, 1/3) — using deduced item anchors, never column letters when possible!
     if (tRow === 'duration' && !isTargetSplit) {
       const tDays = DURATION_DAYS[targetVal as DurationId];
       const knownDurCol = Array.from({ length: colCount }, (_, c) => c).find((c) => {
@@ -763,8 +767,12 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
             : tDays * 2 === kDays
             ? 'half of'
             : 'a third of';
-        const colAnchor = anchors.find((a) => a.col === knownDurCol && a.row !== 'duration');
-        const targetColAnchor = anchors.find((a) => a.col === tCol && a.row !== 'duration');
+        const colAnchor =
+          preferredAnchors.find((a) => a.col === knownDurCol && a.row !== 'duration') ??
+          allAnchors.find((a) => a.col === knownDurCol && a.row !== 'duration');
+        const targetColAnchor =
+          preferredAnchors.find((a) => a.col === tCol && a.row !== 'duration') ??
+          allAnchors.find((a) => a.col === tCol && a.row !== 'duration');
 
         const tokens: ClueToken[] =
           targetColAnchor && colAnchor
@@ -797,17 +805,20 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
       }
     }
 
-    // 2. SANDWICH / BETWEEN clue (reveals ONLY ONE item!)
-    if (tCol > 0 && tCol < colCount - 1 && rng() < 0.32) {
-      const leftAnchors = anchors.filter((a) => a.col === tCol - 1);
-      const rightAnchors = anchors.filter((a) => a.col === tCol + 1);
+    // 2. SANDWICH / BETWEEN clue (requires locating BOTH flanking anchors!)
+    if (tCol > 0 && tCol < colCount - 1 && rng() < 0.38) {
+      const leftAnchors = allAnchors.filter((a) => a.col === tCol - 1);
+      const rightAnchors = allAnchors.filter((a) => a.col === tCol + 1);
       if (leftAnchors.length > 0 && rightAnchors.length > 0) {
-        const leftA = leftAnchors[Math.floor(rng() * leftAnchors.length)];
-        const rightA = rightAnchors[Math.floor(rng() * rightAnchors.length)];
+        const leftA =
+          leftAnchors.find((a) => !a.isStarter) ??
+          leftAnchors[Math.floor(rng() * leftAnchors.length)];
+        const rightA =
+          rightAnchors.find((a) => !a.isStarter) ??
+          rightAnchors[Math.floor(rng() * rightAnchors.length)];
         generatedClues.push({
           id: `g${id}-c${clueCounter++}`,
-          tokens: buildSingleFactBetweenClue(
-            bp,
+          tokens: buildBetweenClue(
             leftA.row,
             leftA.val,
             rightA.row,
@@ -825,22 +836,21 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
       }
     }
 
-    // 3. END + EXCLUSION clue (reveals ONLY ONE item!)
-    if ((tCol === 0 || tCol === colCount - 1) && rng() < 0.34) {
+    // 3. END + NEGATIVE EXCLUSION clue (never tells you left vs right end directly!)
+    if ((tCol === 0 || tCol === colCount - 1) && rng() < 0.42) {
       const otherEnd = tCol === 0 ? colCount - 1 : 0;
       const otherEndKey = makeCellKey(tRow, otherEnd);
       if (isFullyKnown(otherEndKey)) {
-        const halfWord = tCol === 0 ? 'right' : 'left';
         generatedClues.push({
           id: `g${id}-c${clueCounter++}`,
           tokens: isTargetSplit
             ? [
                 { type: 'item', row: tRow, id: targetVal },
-                { type: 'text', value: ` is in the end split square — not in the ${halfWord} half.` },
+                { type: 'text', value: ' sits inside a split square at one of the ends.' },
               ]
             : [
                 { type: 'item', row: tRow, id: targetVal },
-                { type: 'text', value: ` is at one of the ends — not in the ${halfWord} half.` },
+                { type: 'text', value: ' is at one of the ends.' },
               ],
           helpsCells: [targetKey, otherEndKey],
           helpsItems,
@@ -851,19 +861,58 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
       }
     }
 
-    // 4. CROSS-ROW SPATIAL NEIGHBOR clue (1-hop or 2-hop, reveals ONLY ONE item!)
-    const neighborAnchors = anchors.filter(
+    // 4. RELATIVE ORDER clue ("somewhere to the left/right of X") when ONLY ONE open column remains on that side!
+    if (!isTargetSplit && rng() < 0.35) {
+      const orderAnchors = preferredAnchors.filter((a) => {
+        if (a.col === tCol) return false;
+        const isLeft = tCol < a.col;
+        const openOnThatSide = Array.from({ length: colCount }, (_, c) => c).filter((c) => {
+          if (isLeft ? c >= a.col : c <= a.col) return false;
+          return !isFullyKnown(makeCellKey(tRow, c));
+        });
+        return openOnThatSide.length === 1 && openOnThatSide[0] === tCol;
+      });
+
+      if (orderAnchors.length > 0) {
+        const anchor = orderAnchors[Math.floor(rng() * orderAnchors.length)];
+        const sideWord = tCol < anchor.col ? 'left' : 'right';
+        generatedClues.push({
+          id: `g${id}-c${clueCounter++}`,
+          tokens: [
+            { type: 'item', row: tRow, id: targetVal },
+            { type: 'text', value: ` is somewhere to the ${sideWord} of ` },
+            { type: 'item', row: anchor.row, id: anchor.val },
+            { type: 'text', value: '.' },
+          ],
+          helpsCells: Array.from(new Set([anchor.key, targetKey])),
+        });
+        placeValueEverywhereInRow(tRow, targetVal);
+        propagateFree();
+        continue;
+      }
+    }
+
+    // 5. SPATIAL NEIGHBOR / DISTANCE clue (omits left/right whenever the opposite side is out-of-bounds or already known!)
+    const neighborPool = preferredAnchors.filter(
       (a) => a.col !== tCol && Math.abs(tCol - a.col) <= 2
     );
-    if (neighborAnchors.length > 0 && rng() < 0.54) {
-      const immediate = neighborAnchors.filter((a) => Math.abs(tCol - a.col) === 1);
-      const poolChoice = immediate.length > 0 && rng() < 0.68 ? immediate : neighborAnchors;
-      const anchor = poolChoice[Math.floor(rng() * poolChoice.length)];
+    const spatialCandidates =
+      neighborPool.length > 0
+        ? neighborPool
+        : allAnchors.filter((a) => a.col !== tCol && Math.abs(tCol - a.col) <= 2);
+
+    if (spatialCandidates.length > 0 && rng() < 0.72) {
+      const anchor = spatialCandidates[Math.floor(rng() * spatialCandidates.length)];
       const diff = tCol - anchor.col;
+      const oppositeCol = anchor.col - diff;
+      const oppositeBlocked =
+        oppositeCol < 0 ||
+        oppositeCol >= colCount ||
+        isFullyKnown(makeCellKey(tRow, oppositeCol));
 
       generatedClues.push({
         id: `g${id}-c${clueCounter++}`,
-        tokens: buildSingleFactNeighborClue(
+        tokens: buildDeductiveSpatialClue(
           bp,
           anchor.row,
           anchor.val,
@@ -871,6 +920,7 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
           targetVal,
           isTargetSplit,
           diff,
+          oppositeBlocked,
           rng
         ),
         helpsCells: Array.from(new Set([anchor.key, targetKey])),
@@ -881,20 +931,19 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
       continue;
     }
 
-    // 5. Same-column single-fact clue (reveals ONLY ONE item!)
-    const sameColAnchors = anchors.filter((a) => a.col === tCol && a.row !== tRow);
-    if (sameColAnchors.length > 0) {
-      const anchor = sameColAnchors[Math.floor(rng() * sameColAnchors.length)];
+    // 6. Chained same-column link — STRICTLY using a DEDUCED (non-starter!) anchor so it's never a 1-click giveaway!
+    const deducedSameCol = deducedAnchors.filter((a) => a.col === tCol && a.row !== tRow);
+    if (deducedSameCol.length > 0) {
+      const anchor = deducedSameCol[Math.floor(rng() * deducedSameCol.length)];
       generatedClues.push({
         id: `g${id}-c${clueCounter++}`,
-        tokens: buildSingleFactSameColClue(
+        tokens: buildChainedSameColClue(
           theme,
           anchor.row,
           anchor.val,
           tRow,
           targetVal,
-          isTargetSplit,
-          rng
+          isTargetSplit
         ),
         helpsCells: [anchor.key, targetKey],
         helpsItems,
@@ -904,14 +953,22 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
       continue;
     }
 
-    // 6. Farther spatial anchor clue (reveals ONLY ONE item!)
-    const anyOtherAnchors = anchors.filter((a) => a.col !== tCol);
+    // 7. Farther spatial distance clue (3-4 columns apart!) — never direct column naming!
+    const anyOtherAnchors = allAnchors.filter((a) => a.col !== tCol);
     if (anyOtherAnchors.length > 0) {
-      const anchor = anyOtherAnchors[Math.floor(rng() * anyOtherAnchors.length)];
+      const anchor =
+        anyOtherAnchors.find((a) => !a.isStarter) ??
+        anyOtherAnchors[Math.floor(rng() * anyOtherAnchors.length)];
       const diff = tCol - anchor.col;
+      const oppositeCol = anchor.col - diff;
+      const oppositeBlocked =
+        oppositeCol < 0 ||
+        oppositeCol >= colCount ||
+        isFullyKnown(makeCellKey(tRow, oppositeCol));
+
       generatedClues.push({
         id: `g${id}-c${clueCounter++}`,
-        tokens: buildSingleFactNeighborClue(
+        tokens: buildDeductiveSpatialClue(
           bp,
           anchor.row,
           anchor.val,
@@ -919,6 +976,7 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
           targetVal,
           isTargetSplit,
           diff,
+          oppositeBlocked,
           rng
         ),
         helpsCells: Array.from(new Set([anchor.key, targetKey])),
@@ -929,32 +987,31 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
       continue;
     }
 
-    // 7. Rare fallback single-item clue
+    // 8. Last-resort fallback (only if literally zero cross-column anchors exist)
+    const fallbackSameCol = allAnchors.find((a) => a.col === tCol && a.row !== tRow);
     generatedClues.push({
       id: `g${id}-c${clueCounter++}`,
-      tokens: isTargetSplit
-        ? [
-            { type: 'text', value: 'One half of ' },
-            { type: 'column', colIndex: tCol, label: `${columnNames[tCol]}'s` },
-            { type: 'text', value: ' split square is ' },
-            { type: 'item', row: tRow, id: targetVal },
-            { type: 'text', value: '.' },
-          ]
+      tokens: fallbackSameCol
+        ? buildChainedSameColClue(
+            theme,
+            fallbackSameCol.row,
+            fallbackSameCol.val,
+            tRow,
+            targetVal,
+            isTargetSplit
+          )
         : [
-            { type: 'column', colIndex: tCol, label: columnNames[tCol] },
-            { type: 'text', value: ' has ' },
             { type: 'item', row: tRow, id: targetVal },
-            { type: 'text', value: '.' },
+            { type: 'text', value: ` is not in the ${tCol < colCount / 2 ? 'right' : 'left'} half.` },
           ],
-      helpsCells: [targetKey],
+      helpsCells: fallbackSameCol ? [fallbackSameCol.key, targetKey] : [targetKey],
       helpsItems,
     });
     placeValueEverywhereInRow(tRow, targetVal);
     propagateFree();
   }
 
-  const [ruleCard, ...deductionCards] = generatedClues;
-  const finalClues = [ruleCard, ...shuffle(deductionCards, rng)];
+  const finalClues = shuffle(generatedClues, rng);
 
   const titlePool = isHard ? bp.hardTitles : bp.titles;
   const baseTitle = titlePool[(id + Math.floor(id / 5)) % titlePool.length];

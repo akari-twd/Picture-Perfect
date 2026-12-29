@@ -7,6 +7,7 @@ import {
   LiveCafePortrait,
   LivePotionPortrait,
 } from './ScenarioIcons';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface TitleScreenProps {
   levels: PuzzleLevel[];
@@ -72,6 +73,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             <Flame className="w-4 h-4 fill-[#DC2626] text-[#DC2626]" />
             Hard Civic Plaza (Lv 10)
           </button>
+
+          <PWAInstallButton variant="hero" />
         </div>
 
         <div className="mt-5 flex flex-wrap items-center justify-center gap-4 text-[14px] font-extrabold text-[#496275]">

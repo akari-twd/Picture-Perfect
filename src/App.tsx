@@ -27,6 +27,8 @@ import {
   TitleScreen,
   VictoryModal,
 } from './components/Modals';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+import { useAutoUpdateSW } from './hooks/usePWAInstall';
 
 const STORAGE_KEY = 'picture_perfect_progress_v3';
 const HINT_COST = 30;
@@ -157,6 +159,7 @@ function createFreshLevelState(levelId: number): LevelSaveState {
 }
 
 export default function App() {
+  useAutoUpdateSW();
   const [progress, setProgress] = useState<PlayerProgress>(() => loadProgress());
   const [gameState, setGameState] = useState<GameState>('TITLE_MENU');
   const [activeLevelId, setActiveLevelId] = useState<number>(() => progress.currentLevelId || 1);
@@ -807,6 +810,7 @@ export default function App() {
           />
         )}
         {showHowToPlay && <HowToPlayModal onClose={() => setShowHowToPlay(false)} />}
+        <OfflineIndicator />
       </>
     );
   }
@@ -876,8 +880,11 @@ export default function App() {
           </div>
         </div>
 
-        {/* Right: Coin Balance + Sound + Guide */}
+        {/* Right: Install + Coin Balance + Sound + Guide */}
         <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden md:block">
+            <PWAInstallButton variant="compact" />
+          </div>
           <div
             className="h-10 px-3 rounded-full bg-[#242424] border-2 border-[#231F20] text-white flex items-center gap-1.5 shadow-[0_2px_0_rgba(0,0,0,0.2)]"
             title="Coins earned from solving missions"
@@ -1017,6 +1024,8 @@ export default function App() {
           onRestartLevel={() => startLevel(level.id, true)}
         />
       )}
+
+      <OfflineIndicator />
     </div>
   );
 }

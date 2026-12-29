@@ -3,17 +3,17 @@ import { generateProceduralLevel } from './levelGenerator';
 
 export const TOTAL_LEVELS = 200;
 
-/** Signature handcrafted missions with crisp, bite-sized single-fact clues (never dumping everything in one card!) */
+/** Signature handcrafted missions with crisp, single-fact deductive clues (zero easy giveaways!) */
 const HANDCRAFTED_LEVELS: Record<number, PuzzleLevel> = {
   // =========================================================================
-  // LEVEL 1: SPACE ROCKETS — First Launch (Warmup)
+  // LEVEL 1: SPACE ROCKETS — First Launch
   // =========================================================================
   1: {
     id: 1,
     theme: 'rocket',
     themeLabel: 'Space Rockets',
     title: 'First Launch',
-    subtitle: 'Space Rockets · 4 Columns · Warmup',
+    subtitle: 'Space Rockets · 4 Columns · Logic Warmup',
     difficulty: 'Warmup',
     isHardLevel: false,
     columnNames: ['Rocket A', 'Rocket B', 'Rocket C', 'Rocket D'],
@@ -37,10 +37,6 @@ const HANDCRAFTED_LEVELS: Record<number, PuzzleLevel> = {
     clues: [
       {
         id: 'l1-c1',
-        tokens: [{ type: 'text', value: 'Every color, astronaut, and planet appears once.' }],
-      },
-      {
-        id: 'l1-c2',
         tokens: [
           { type: 'item', row: 'color', id: 'blue' },
           { type: 'text', value: ' is at one of the ends.' },
@@ -48,17 +44,17 @@ const HANDCRAFTED_LEVELS: Record<number, PuzzleLevel> = {
         helpsCells: ['color:3'],
       },
       {
-        id: 'l1-c3',
+        id: 'l1-c2',
         tokens: [
           { type: 'item', row: 'color', id: 'purple' },
-          { type: 'text', value: ' is immediately left of ' },
+          { type: 'text', value: ' sits right next to ' },
           { type: 'item', row: 'color', id: 'blue' },
           { type: 'text', value: '.' },
         ],
         helpsCells: ['color:2', 'color:3'],
       },
       {
-        id: 'l1-c4',
+        id: 'l1-c3',
         tokens: [
           { type: 'item', row: 'astronaut', id: 'sophia' },
           { type: 'text', value: ' flies right between ' },
@@ -70,27 +66,17 @@ const HANDCRAFTED_LEVELS: Record<number, PuzzleLevel> = {
         helpsCells: ['astronaut:1', 'color:0', 'color:2'],
       },
       {
-        id: 'l1-c5',
+        id: 'l1-c4',
         tokens: [
-          { type: 'item', row: 'astronaut', id: 'maya' },
-          { type: 'text', value: ' is immediately left of ' },
-          { type: 'item', row: 'destination', id: 'rosalia' },
-          { type: 'text', value: '.' },
-        ],
-        helpsCells: ['astronaut:0', 'destination:1'],
-      },
-      {
-        id: 'l1-c6',
-        tokens: [
-          { type: 'item', row: 'astronaut', id: 'maya' },
-          { type: 'text', value: ' is heading to ' },
           { type: 'item', row: 'destination', id: 'vera' },
+          { type: 'text', value: ' is at one of the ends — not with ' },
+          { type: 'item', row: 'color', id: 'blue' },
           { type: 'text', value: '.' },
         ],
-        helpsCells: ['astronaut:0', 'destination:0'],
+        helpsCells: ['destination:0', 'color:3'],
       },
       {
-        id: 'l1-c7',
+        id: 'l1-c5',
         tokens: [
           { type: 'item', row: 'destination', id: 'vera' },
           { type: 'text', value: ' and ' },
@@ -100,7 +86,17 @@ const HANDCRAFTED_LEVELS: Record<number, PuzzleLevel> = {
         helpsCells: ['destination:0', 'destination:2'],
       },
       {
-        id: 'l1-c8',
+        id: 'l1-c6',
+        tokens: [
+          { type: 'item', row: 'astronaut', id: 'maya' },
+          { type: 'text', value: ' is not in the right half and not with ' },
+          { type: 'item', row: 'destination', id: 'rosalia' },
+          { type: 'text', value: '.' },
+        ],
+        helpsCells: ['astronaut:0', 'destination:1'],
+      },
+      {
+        id: 'l1-c7',
         tokens: [
           { type: 'item', row: 'astronaut', id: 'zara' },
           { type: 'text', value: ' is heading to ' },
@@ -113,7 +109,7 @@ const HANDCRAFTED_LEVELS: Record<number, PuzzleLevel> = {
   },
 
   // =========================================================================
-  // LEVEL 2: CITY ARCHITECTS — Skyline Blueprints (Shared Split Square!)
+  // LEVEL 2: CITY ARCHITECTS — Skyline Blueprints (Zero Easy Giveaways!)
   // =========================================================================
   2: {
     id: 2,
@@ -148,47 +144,68 @@ const HANDCRAFTED_LEVELS: Record<number, PuzzleLevel> = {
       {
         id: 'l2-c1',
         tokens: [
-          { type: 'item', row: 'person', id: 'haruto' },
-          { type: 'text', value: " is waiting for the city's " },
-          { type: 'item', row: 'problem', id: 'approval' },
+          { type: 'text', value: 'The ' },
+          { type: 'item', row: 'experience', id: 'senior' },
+          { type: 'text', value: ' architect is not in the left half and stands left of ' },
+          { type: 'item', row: 'experience', id: 'master' },
           { type: 'text', value: '.' },
         ],
-        helpsCells: ['person:0', 'problem:0'],
+        helpsCells: ['experience:2', 'experience:3'],
       },
       {
         id: 'l2-c2',
         tokens: [
-          { type: 'item', row: 'person', id: 'haruto' },
-          { type: 'text', value: ' is the ' },
+          { type: 'text', value: 'The ' },
+          { type: 'item', row: 'experience', id: 'intern' },
+          { type: 'text', value: ' stands right between ' },
           { type: 'item', row: 'experience', id: 'junior' },
-          { type: 'text', value: ' architect.' },
+          { type: 'text', value: ' and ' },
+          { type: 'item', row: 'experience', id: 'senior' },
+          { type: 'text', value: '.' },
         ],
-        helpsCells: ['person:0', 'experience:0'],
+        helpsCells: ['experience:0', 'experience:1', 'experience:2'],
       },
       {
         id: 'l2-c3',
         tokens: [
-          { type: 'text', value: 'The ' },
+          { type: 'item', row: 'person', id: 'elena' },
+          { type: 'text', value: ' is the ' },
           { type: 'item', row: 'experience', id: 'intern' },
-          { type: 'text', value: ' stands immediately left of ' },
-          { type: 'item', row: 'problem', id: 'crack' },
           { type: 'text', value: '.' },
         ],
-        helpsCells: ['experience:1', 'problem:2'],
+        helpsCells: ['person:1', 'experience:1'],
       },
       {
-        id: 'l2-c4',
+        id: 'l2-c3b',
         tokens: [
           { type: 'text', value: 'The ' },
           { type: 'item', row: 'experience', id: 'intern' },
-          { type: 'text', value: ' is solving a ' },
+          { type: 'text', value: ' handles a ' },
           { type: 'item', row: 'problem', id: 'budget' },
           { type: 'text', value: ' issue.' },
         ],
         helpsCells: ['experience:1', 'problem:1'],
       },
       {
+        id: 'l2-c4',
+        tokens: [
+          { type: 'item', row: 'person', id: 'marco' },
+          { type: 'text', value: ' is not on either end and sits next to ' },
+          { type: 'item', row: 'person', id: 'elena' },
+          { type: 'text', value: '.' },
+        ],
+        helpsCells: ['person:1', 'person:2'],
+      },
+      {
         id: 'l2-c5',
+        tokens: [
+          { type: 'item', row: 'problem', id: 'approval' },
+          { type: 'text', value: ' sits at the end opposite the split square.' },
+        ],
+        helpsCells: ['problem:0'],
+      },
+      {
+        id: 'l2-c6',
         tokens: [
           { type: 'item', row: 'building', id: 'hospital' },
           { type: 'text', value: ' sits right between the two ' },
@@ -198,40 +215,18 @@ const HANDCRAFTED_LEVELS: Record<number, PuzzleLevel> = {
         helpsCells: ['building:0', 'building:1', 'building:2'],
       },
       {
-        id: 'l2-c6',
-        tokens: [
-          { type: 'item', row: 'person', id: 'elena' },
-          { type: 'text', value: ' stands right between ' },
-          { type: 'item', row: 'person', id: 'haruto' },
-          { type: 'text', value: ' and ' },
-          { type: 'item', row: 'person', id: 'marco' },
-          { type: 'text', value: '.' },
-        ],
-        helpsCells: ['person:0', 'person:1', 'person:2'],
-      },
-      {
         id: 'l2-c7',
-        tokens: [
-          { type: 'item', row: 'person', id: 'marco' },
-          { type: 'text', value: ' is the ' },
-          { type: 'item', row: 'experience', id: 'senior' },
-          { type: 'text', value: ' architect.' },
-        ],
-        helpsCells: ['person:2', 'experience:2'],
-      },
-      {
-        id: 'l2-c8',
         tokens: [
           { type: 'text', value: 'The ' },
           { type: 'item', row: 'experience', id: 'master' },
-          { type: 'text', value: ' builds the ' },
+          { type: 'text', value: ' designs the ' },
           { type: 'item', row: 'building', id: 'museum' },
           { type: 'text', value: '.' },
         ],
         helpsCells: ['experience:3', 'building:3'],
       },
       {
-        id: 'l2-c9',
+        id: 'l2-c8',
         tokens: [
           { type: 'text', value: 'One half of the ' },
           { type: 'item', row: 'building', id: 'museum' },
@@ -246,7 +241,7 @@ const HANDCRAFTED_LEVELS: Record<number, PuzzleLevel> = {
   },
 
   // =========================================================================
-  // LEVEL 3: COZY CAFE — Morning Rush (Bite-Sized Clues + Matching Borders)
+  // LEVEL 3: COZY CAFE — Morning Rush (Pure Deduction Clues!)
   // =========================================================================
   3: {
     id: 3,
@@ -281,26 +276,6 @@ const HANDCRAFTED_LEVELS: Record<number, PuzzleLevel> = {
       {
         id: 'l3-c1',
         tokens: [
-          { type: 'item', row: 'barista', id: 'hana' },
-          { type: 'text', value: ' works immediately left of ' },
-          { type: 'item', row: 'drink', id: 'latte' },
-          { type: 'text', value: '.' },
-        ],
-        helpsCells: ['barista:0', 'drink:1'],
-      },
-      {
-        id: 'l3-c2',
-        tokens: [
-          { type: 'item', row: 'barista', id: 'hana' },
-          { type: 'text', value: ' pours iced ' },
-          { type: 'item', row: 'drink', id: 'matcha' },
-          { type: 'text', value: '.' },
-        ],
-        helpsCells: ['barista:0', 'drink:0'],
-      },
-      {
-        id: 'l3-c3',
-        tokens: [
           { type: 'item', row: 'apron', id: 'yellow' },
           { type: 'text', value: ' stands right between the two ' },
           { type: 'item', row: 'apron', id: 'green' },
@@ -309,7 +284,7 @@ const HANDCRAFTED_LEVELS: Record<number, PuzzleLevel> = {
         helpsCells: ['apron:0', 'apron:1', 'apron:2'],
       },
       {
-        id: 'l3-c4',
+        id: 'l3-c2',
         tokens: [
           { type: 'item', row: 'barista', id: 'claire' },
           { type: 'text', value: ' wears the ' },
@@ -319,59 +294,73 @@ const HANDCRAFTED_LEVELS: Record<number, PuzzleLevel> = {
         helpsCells: ['barista:1', 'apron:1'],
       },
       {
+        id: 'l3-c3',
+        tokens: [
+          { type: 'item', row: 'barista', id: 'hana' },
+          { type: 'text', value: ' is at one of the ends — not with ' },
+          { type: 'item', row: 'apron', id: 'red' },
+          { type: 'text', value: '.' },
+        ],
+        helpsCells: ['barista:0', 'apron:3'],
+      },
+      {
+        id: 'l3-c4',
+        tokens: [
+          { type: 'item', row: 'drink', id: 'matcha' },
+          { type: 'text', value: ' is served at the same counter as ' },
+          { type: 'item', row: 'barista', id: 'hana' },
+          { type: 'text', value: '.' },
+        ],
+        helpsCells: ['barista:0', 'drink:0'],
+      },
+      {
         id: 'l3-c5',
         tokens: [
           { type: 'item', row: 'barista', id: 'mateo' },
           { type: 'text', value: ' wears ' },
           { type: 'item', row: 'apron', id: 'red' },
-          { type: 'text', value: ' — not in the left half.' },
+          { type: 'text', value: '.' },
         ],
         helpsCells: ['barista:3', 'apron:3'],
       },
       {
         id: 'l3-c6',
         tokens: [
-          { type: 'item', row: 'barista', id: 'mateo' },
-          { type: 'text', value: ' pulls ' },
+          { type: 'item', row: 'drink', id: 'mocha' },
+          { type: 'text', value: ' is right between ' },
+          { type: 'item', row: 'drink', id: 'latte' },
+          { type: 'text', value: ' and ' },
           { type: 'item', row: 'drink', id: 'espresso' },
           { type: 'text', value: '.' },
         ],
-        helpsCells: ['barista:3', 'drink:3'],
+        helpsCells: ['drink:1', 'drink:2', 'drink:3'],
       },
       {
         id: 'l3-c7',
         tokens: [
-          { type: 'text', value: 'The two matching pastry borders are ' },
+          { type: 'item', row: 'barista', id: 'devon' },
+          { type: 'text', value: ' serves ' },
+          { type: 'item', row: 'pastry', id: 'muffin' },
+          { type: 'text', value: ' next to ' },
+          { type: 'item', row: 'barista', id: 'mateo' },
+          { type: 'text', value: '.' },
+        ],
+        helpsCells: ['barista:2', 'pastry:2', 'barista:3'],
+      },
+      {
+        id: 'l3-c8',
+        tokens: [
+          { type: 'text', value: 'Both matching pastry borders serve ' },
           { type: 'item', row: 'pastry', id: 'croissant' },
           { type: 'text', value: '.' },
         ],
         helpsCells: ['pastry:1', 'pastry:3'],
       },
-      {
-        id: 'l3-c8',
-        tokens: [
-          { type: 'item', row: 'barista', id: 'devon' },
-          { type: 'text', value: ' serves blueberry ' },
-          { type: 'item', row: 'pastry', id: 'muffin' },
-          { type: 'text', value: '.' },
-        ],
-        helpsCells: ['barista:2', 'pastry:2'],
-      },
-      {
-        id: 'l3-c9',
-        tokens: [
-          { type: 'item', row: 'drink', id: 'mocha' },
-          { type: 'text', value: ' is immediately left of ' },
-          { type: 'item', row: 'drink', id: 'espresso' },
-          { type: 'text', value: '.' },
-        ],
-        helpsCells: ['drink:2', 'drink:3'],
-      },
     ],
   },
 
   // =========================================================================
-  // LEVEL 4: POTION SHOP — Moonlit Apothecary (Shared Split Ingredient!)
+  // LEVEL 4: POTION SHOP — Moonlit Apothecary (Chained Deduction!)
   // =========================================================================
   4: {
     id: 4,
@@ -406,84 +395,45 @@ const HANDCRAFTED_LEVELS: Record<number, PuzzleLevel> = {
       {
         id: 'l4-c1',
         tokens: [
-          { type: 'item', row: 'alchemist', id: 'lyra' },
-          { type: 'text', value: ' uses ' },
-          { type: 'item', row: 'ingredient', id: 'feather' },
-          { type: 'text', value: '.' },
+          { type: 'item', row: 'flask', id: 'purple' },
+          { type: 'text', value: ' fills both matching flask borders.' },
         ],
-        helpsCells: ['alchemist:1', 'ingredient:1'],
+        helpsCells: ['flask:0', 'flask:3'],
       },
       {
         id: 'l4-c2',
         tokens: [
-          { type: 'item', row: 'ingredient', id: 'feather' },
-          { type: 'text', value: ' grants ' },
-          { type: 'item', row: 'effect', id: 'flight' },
+          { type: 'item', row: 'flask', id: 'blue' },
+          { type: 'text', value: ' sits right between ' },
+          { type: 'item', row: 'flask', id: 'purple' },
+          { type: 'text', value: ' and ' },
+          { type: 'item', row: 'flask', id: 'red' },
           { type: 'text', value: '.' },
         ],
-        helpsCells: ['ingredient:1', 'effect:1'],
+        helpsCells: ['flask:0', 'flask:1', 'flask:2'],
       },
       {
         id: 'l4-c3',
         tokens: [
-          { type: 'item', row: 'alchemist', id: 'rowan' },
-          { type: 'text', value: ' stands immediately left of ' },
+          { type: 'item', row: 'alchemist', id: 'lyra' },
+          { type: 'text', value: ' brews the ' },
           { type: 'item', row: 'flask', id: 'blue' },
-          { type: 'text', value: '.' },
+          { type: 'text', value: ' flask.' },
         ],
-        helpsCells: ['alchemist:0', 'flask:1'],
+        helpsCells: ['alchemist:1', 'flask:1'],
       },
       {
         id: 'l4-c4',
         tokens: [
           { type: 'item', row: 'alchemist', id: 'rowan' },
-          { type: 'text', value: ' steeps ' },
-          { type: 'item', row: 'ingredient', id: 'starlight' },
+          { type: 'text', value: ' is at one of the ends — not with ' },
+          { type: 'item', row: 'flask', id: 'green' },
           { type: 'text', value: '.' },
         ],
-        helpsCells: ['alchemist:0', 'ingredient:0'],
+        helpsCells: ['alchemist:0', 'flask:4'],
       },
       {
         id: 'l4-c5',
-        tokens: [
-          { type: 'item', row: 'ingredient', id: 'starlight' },
-          { type: 'text', value: ' grants ' },
-          { type: 'item', row: 'effect', id: 'invis' },
-          { type: 'text', value: '.' },
-        ],
-        helpsCells: ['ingredient:0', 'effect:0'],
-      },
-      {
-        id: 'l4-c6',
-        tokens: [
-          { type: 'text', value: 'The two matching flask borders are ' },
-          { type: 'item', row: 'flask', id: 'purple' },
-          { type: 'text', value: '.' },
-        ],
-        helpsCells: ['flask:0', 'flask:3'],
-      },
-      {
-        id: 'l4-c7',
-        tokens: [
-          { type: 'item', row: 'alchemist', id: 'bram' },
-          { type: 'text', value: ' brews ' },
-          { type: 'item', row: 'effect', id: 'heal' },
-          { type: 'text', value: '.' },
-        ],
-        helpsCells: ['alchemist:4', 'effect:4'],
-      },
-      {
-        id: 'l4-c8',
-        tokens: [
-          { type: 'item', row: 'alchemist', id: 'bram' },
-          { type: 'text', value: ' uses ' },
-          { type: 'item', row: 'ingredient', id: 'herb' },
-          { type: 'text', value: '.' },
-        ],
-        helpsCells: ['alchemist:4', 'ingredient:4'],
-      },
-      {
-        id: 'l4-c9',
         tokens: [
           { type: 'item', row: 'alchemist', id: 'orion' },
           { type: 'text', value: ' sits right between ' },
@@ -493,6 +443,48 @@ const HANDCRAFTED_LEVELS: Record<number, PuzzleLevel> = {
           { type: 'text', value: '.' },
         ],
         helpsCells: ['alchemist:1', 'alchemist:2', 'alchemist:3'],
+      },
+      {
+        id: 'l4-c6',
+        tokens: [
+          { type: 'item', row: 'ingredient', id: 'starlight' },
+          { type: 'text', value: ' shares a shelf with ' },
+          { type: 'item', row: 'alchemist', id: 'rowan' },
+          { type: 'text', value: '.' },
+        ],
+        helpsCells: ['alchemist:0', 'ingredient:0'],
+      },
+      {
+        id: 'l4-c7',
+        tokens: [
+          { type: 'item', row: 'effect', id: 'invis' },
+          { type: 'text', value: ' is brewed using ' },
+          { type: 'item', row: 'ingredient', id: 'starlight' },
+          { type: 'text', value: '.' },
+        ],
+        helpsCells: ['ingredient:0', 'effect:0'],
+      },
+      {
+        id: 'l4-c8',
+        tokens: [
+          { type: 'item', row: 'effect', id: 'flight' },
+          { type: 'text', value: ' sits right between ' },
+          { type: 'item', row: 'effect', id: 'invis' },
+          { type: 'text', value: ' and ' },
+          { type: 'item', row: 'effect', id: 'glow' },
+          { type: 'text', value: '.' },
+        ],
+        helpsCells: ['effect:0', 'effect:1', 'effect:2'],
+      },
+      {
+        id: 'l4-c9',
+        tokens: [
+          { type: 'item', row: 'ingredient', id: 'herb' },
+          { type: 'text', value: ' belongs to the ' },
+          { type: 'item', row: 'flask', id: 'green' },
+          { type: 'text', value: ' flask.' },
+        ],
+        helpsCells: ['flask:4', 'ingredient:4'],
       },
       {
         id: 'l4-c10',
@@ -509,28 +501,20 @@ const HANDCRAFTED_LEVELS: Record<number, PuzzleLevel> = {
       {
         id: 'l4-c11',
         tokens: [
-          { type: 'item', row: 'alchemist', id: 'orion' },
-          { type: 'text', value: ' grants ' },
-          { type: 'item', row: 'effect', id: 'glow' },
-          { type: 'text', value: '.' },
-        ],
-        helpsCells: ['alchemist:2', 'effect:2'],
-      },
-      {
-        id: 'l4-c12',
-        tokens: [
-          { type: 'item', row: 'alchemist', id: 'ivy' },
-          { type: 'text', value: ' uses ' },
           { type: 'item', row: 'ingredient', id: 'crystal' },
+          { type: 'text', value: ' grants ' },
+          { type: 'item', row: 'effect', id: 'luck' },
+          { type: 'text', value: ' next to ' },
+          { type: 'item', row: 'alchemist', id: 'bram' },
           { type: 'text', value: '.' },
         ],
-        helpsCells: ['alchemist:3', 'ingredient:3'],
+        helpsCells: ['ingredient:3', 'effect:3', 'alchemist:4'],
       },
     ],
   },
 
   // =========================================================================
-  // LEVEL 5 (HARD!): SPACE ROCKETS — Iron Oxide Run (Bite-Sized Hard Clues!)
+  // LEVEL 5 (HARD!): SPACE ROCKETS — Iron Oxide Run
   // =========================================================================
   5: {
     id: 5,
@@ -608,11 +592,13 @@ const HANDCRAFTED_LEVELS: Record<number, PuzzleLevel> = {
         id: 'l5-c5',
         tokens: [
           { type: 'item', row: 'astronaut', id: 'chloe' },
-          { type: 'text', value: ' is in the split cabin immediately right of ' },
-          { type: 'item', row: 'destination', id: 'rosalia' },
+          { type: 'text', value: ' is in the split cabin right between ' },
+          { type: 'item', row: 'astronaut', id: 'sophia' },
+          { type: 'text', value: ' and ' },
+          { type: 'item', row: 'astronaut', id: 'leo' },
           { type: 'text', value: '.' },
         ],
-        helpsCells: ['astronaut:2', 'destination:1'],
+        helpsCells: ['astronaut:1', 'astronaut:2', 'astronaut:3'],
         helpsItems: [{ key: 'astronaut:2', value: 'chloe' }],
       },
       {
@@ -642,48 +628,28 @@ const HANDCRAFTED_LEVELS: Record<number, PuzzleLevel> = {
       {
         id: 'l5-c8',
         tokens: [
-          { type: 'item', row: 'astronaut', id: 'leo' },
-          { type: 'text', value: ' is heading to ' },
           { type: 'item', row: 'destination', id: 'cindral' },
-          { type: 'text', value: '.' },
-        ],
-        helpsCells: ['astronaut:3', 'destination:3'],
-      },
-      {
-        id: 'l5-c9',
-        tokens: [
+          { type: 'text', value: ' is 3 columns away from ' },
           { type: 'item', row: 'destination', id: 'vera' },
-          { type: 'text', value: ' and ' },
-          { type: 'item', row: 'destination', id: 'cindral' },
-          { type: 'text', value: ' are 3 columns apart.' },
+          { type: 'text', value: ' and not at either end.' },
         ],
         helpsCells: ['destination:0', 'destination:3'],
       },
       {
-        id: 'l5-c10',
+        id: 'l5-c9',
         tokens: [
           { type: 'item', row: 'astronaut', id: 'maya' },
           { type: 'text', value: ' flies longer than ' },
           { type: 'item', row: 'astronaut', id: 'sophia' },
-          { type: 'text', value: ' at one of the ends.' },
+          { type: 'text', value: ' and is not in the right half.' },
         ],
         helpsCells: ['astronaut:0', 'duration:0', 'duration:1'],
       },
       {
-        id: 'l5-c11',
+        id: 'l5-c10',
         tokens: [
           { type: 'item', row: 'astronaut', id: 'zara' },
-          { type: 'text', value: ' is immediately right of ' },
-          { type: 'item', row: 'color', id: 'purple' },
-          { type: 'text', value: '.' },
-        ],
-        helpsCells: ['astronaut:4', 'color:3'],
-      },
-      {
-        id: 'l5-c12',
-        tokens: [
-          { type: 'item', row: 'astronaut', id: 'zara' },
-          { type: 'text', value: ' heads to ' },
+          { type: 'text', value: ' is at one of the ends, heading to ' },
           { type: 'item', row: 'destination', id: 'solis' },
           { type: 'text', value: '.' },
         ],
@@ -693,7 +659,7 @@ const HANDCRAFTED_LEVELS: Record<number, PuzzleLevel> = {
   },
 
   // =========================================================================
-  // LEVEL 10 (HARD!): CITY ARCHITECTS — Grand Civic Plaza (Screenshot-Style Crisp Clues!)
+  // LEVEL 10 (HARD!): CITY ARCHITECTS — Grand Civic Plaza
   // =========================================================================
   10: {
     id: 10,
@@ -743,58 +709,43 @@ const HANDCRAFTED_LEVELS: Record<number, PuzzleLevel> = {
       {
         id: 'l10-c2',
         tokens: [
-          { type: 'item', row: 'person', id: 'marco' },
-          { type: 'text', value: ' has a ' },
-          { type: 'item', row: 'problem', id: 'crack' },
-          { type: 'text', value: ' problem.' },
+          { type: 'item', row: 'experience', id: 'senior' },
+          { type: 'text', value: ' is at one of the ends — not in the left half.' },
         ],
-        helpsCells: ['person:4', 'problem:4'],
+        helpsCells: ['experience:4'],
       },
       {
         id: 'l10-c3',
         tokens: [
-          { type: 'item', row: 'person', id: 'haruto' },
-          { type: 'text', value: " is waiting for the city's " },
           { type: 'item', row: 'problem', id: 'approval' },
-          { type: 'text', value: '.' },
+          { type: 'text', value: ' is at one of the ends.' },
         ],
-        helpsCells: ['person:0', 'problem:0'],
+        helpsCells: ['problem:0'],
       },
       {
         id: 'l10-c4',
         tokens: [
-          { type: 'item', row: 'person', id: 'haruto' },
-          { type: 'text', value: ' is the ' },
-          { type: 'item', row: 'experience', id: 'mid' },
-          { type: 'text', value: ' architect.' },
-        ],
-        helpsCells: ['person:0', 'experience:0'],
-      },
-      {
-        id: 'l10-c5',
-        tokens: [
-          { type: 'item', row: 'person', id: 'haruto' },
-          { type: 'text', value: ' designs the ' },
-          { type: 'item', row: 'building', id: 'hospital' },
-          { type: 'text', value: '.' },
-        ],
-        helpsCells: ['person:0', 'building:0'],
-      },
-      {
-        id: 'l10-c6',
-        tokens: [
-          { type: 'text', value: 'The ' },
           { type: 'item', row: 'experience', id: 'intern' },
-          { type: 'text', value: ' duo sits right between ' },
-          { type: 'item', row: 'person', id: 'haruto' },
+          { type: 'text', value: ' sits right between ' },
+          { type: 'item', row: 'experience', id: 'mid' },
           { type: 'text', value: ' and ' },
           { type: 'item', row: 'experience', id: 'junior' },
           { type: 'text', value: '.' },
         ],
-        helpsCells: ['person:0', 'experience:1', 'experience:2'],
+        helpsCells: ['experience:0', 'experience:1', 'experience:2'],
       },
       {
-        id: 'l10-c7',
+        id: 'l10-c5',
+        tokens: [
+          { type: 'item', row: 'building', id: 'hospital' },
+          { type: 'text', value: ' belongs to the ' },
+          { type: 'item', row: 'experience', id: 'mid' },
+          { type: 'text', value: ' architect.' },
+        ],
+        helpsCells: ['experience:0', 'building:0'],
+      },
+      {
+        id: 'l10-c6',
         tokens: [
           { type: 'item', row: 'person', id: 'mei' },
           { type: 'text', value: ' is one of the student ' },
@@ -805,73 +756,75 @@ const HANDCRAFTED_LEVELS: Record<number, PuzzleLevel> = {
         helpsItems: [{ key: 'person:1', value: 'mei' }],
       },
       {
-        id: 'l10-c8',
+        id: 'l10-c7',
         tokens: [
           { type: 'item', row: 'person', id: 'kai' },
-          { type: 'text', value: ' is working on the ' },
+          { type: 'text', value: ' works on the ' },
           { type: 'item', row: 'building', id: 'library' },
+          { type: 'text', value: ' next to ' },
+          { type: 'item', row: 'building', id: 'hospital' },
           { type: 'text', value: '.' },
         ],
-        helpsCells: ['person:1', 'building:1'],
+        helpsCells: ['person:1', 'building:1', 'building:0'],
         helpsItems: [
           { key: 'person:1', value: 'kai' },
           { key: 'building:1', value: 'library' },
         ],
       },
       {
+        id: 'l10-c8',
+        tokens: [
+          { type: 'item', row: 'problem', id: 'budget' },
+          { type: 'text', value: ' is at the ' },
+          { type: 'item', row: 'building', id: 'library' },
+          { type: 'text', value: '.' },
+        ],
+        helpsCells: ['building:1', 'problem:1'],
+      },
+      {
         id: 'l10-c9',
         tokens: [
-          { type: 'text', value: 'The student ' },
+          { type: 'item', row: 'person', id: 'elena' },
+          { type: 'text', value: ' sits right between the ' },
           { type: 'item', row: 'experience', id: 'intern' },
-          { type: 'text', value: 's are solving a ' },
-          { type: 'item', row: 'problem', id: 'budget' },
-          { type: 'text', value: ' issue.' },
+          { type: 'text', value: ' duo and ' },
+          { type: 'item', row: 'person', id: 'owen' },
+          { type: 'text', value: '.' },
         ],
-        helpsCells: ['experience:1', 'problem:1'],
+        helpsCells: ['person:2', 'experience:1', 'person:3'],
       },
       {
         id: 'l10-c10',
         tokens: [
-          { type: 'item', row: 'person', id: 'elena' },
-          { type: 'text', value: ' is the ' },
-          { type: 'item', row: 'experience', id: 'junior' },
-          { type: 'text', value: ' architect.' },
-        ],
-        helpsCells: ['person:2', 'experience:2'],
-      },
-      {
-        id: 'l10-c11',
-        tokens: [
-          { type: 'item', row: 'person', id: 'elena' },
-          { type: 'text', value: ' faces ' },
           { type: 'item', row: 'problem', id: 'weather' },
-          { type: 'text', value: ' delays.' },
+          { type: 'text', value: ' delays ' },
+          { type: 'item', row: 'person', id: 'elena' },
+          { type: 'text', value: '.' },
         ],
         helpsCells: ['person:2', 'problem:2'],
       },
       {
-        id: 'l10-c12',
+        id: 'l10-c11',
         tokens: [
-          { type: 'text', value: 'The ' },
           { type: 'item', row: 'expression', id: 'confused' },
           { type: 'text', value: ' and ' },
           { type: 'item', row: 'expression', id: 'bored' },
-          { type: 'text', value: ' architects are not in the left half.' },
+          { type: 'text', value: ' are not in the left half.' },
         ],
         helpsCells: ['expression:2', 'expression:4'],
       },
       {
-        id: 'l10-c13',
+        id: 'l10-c12',
         tokens: [
           { type: 'item', row: 'person', id: 'marco' },
-          { type: 'text', value: ' is ' },
+          { type: 'text', value: ' feels ' },
           { type: 'item', row: 'expression', id: 'confused' },
           { type: 'text', value: '.' },
         ],
         helpsCells: ['person:4', 'expression:4'],
       },
       {
-        id: 'l10-c14',
+        id: 'l10-c13',
         tokens: [
           { type: 'text', value: 'Both matching expression borders feel ' },
           { type: 'item', row: 'expression', id: 'happy' },
@@ -880,7 +833,7 @@ const HANDCRAFTED_LEVELS: Record<number, PuzzleLevel> = {
         helpsCells: ['expression:0', 'expression:3'],
       },
       {
-        id: 'l10-c15',
+        id: 'l10-c14',
         tokens: [
           { type: 'item', row: 'person', id: 'owen' },
           { type: 'text', value: ' designs the ' },
