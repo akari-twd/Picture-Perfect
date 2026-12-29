@@ -1,4 +1,14 @@
-export type ScenarioTheme = 'rocket' | 'architect' | 'cafe' | 'potion';
+export type ScenarioTheme =
+  | 'rocket'
+  | 'architect'
+  | 'cafe'
+  | 'potion'
+  | 'places'
+  | 'drawer'
+  | 'pet'
+  | 'portal'
+  | 'profile'
+  | 'museum';
 
 export type RowId =
   // Rocket scenario
@@ -21,7 +31,38 @@ export type RowId =
   | 'alchemist'
   | 'flask'
   | 'ingredient'
-  | 'effect';
+  | 'effect'
+  // World Places scenario
+  | 'place'
+  | 'weather'
+  | 'transport'
+  | 'souvenir'
+  // Desk & Drawers scenario
+  | 'desk'
+  | 'drawerItem'
+  | 'deskGadget'
+  | 'noteColor'
+  // Pet Costumes scenario
+  | 'petAnimal'
+  | 'costume'
+  | 'accessory'
+  | 'treat'
+  // Magic Portals scenario
+  | 'portalGlow'
+  | 'realm'
+  | 'rune'
+  | 'guardian'
+  // Life Profiles scenario
+  | 'profilePerson'
+  | 'work'
+  | 'environment'
+  | 'activity'
+  | 'achievement'
+  // Museum Exhibits scenario
+  | 'galleryColor'
+  | 'artifact'
+  | 'era'
+  | 'displayCase';
 
 export type ColorId = 'white' | 'red' | 'blue' | 'purple' | 'yellow' | 'green';
 
@@ -55,6 +96,40 @@ export type AlchemistId = 'rowan' | 'lyra' | 'bram' | 'ivy' | 'orion';
 export type IngredientId = 'feather' | 'mushroom' | 'crystal' | 'herb' | 'starlight';
 export type EffectId = 'flight' | 'heal' | 'invis' | 'luck' | 'glow';
 
+// World Places scenario items
+export type PlaceId = 'beach' | 'alps' | 'castle' | 'desert' | 'forest' | 'harbor';
+export type WeatherId = 'sunny' | 'rainy' | 'snowy' | 'windy' | 'starry';
+export type TransportId = 'train' | 'ship' | 'balloon' | 'bike' | 'plane';
+export type SouvenirId = 'compass' | 'shell' | 'lantern' | 'postcard' | 'snowglobe';
+
+// Desk & Drawers scenario items
+export type DeskId = 'oak' | 'ivory' | 'mint' | 'walnut' | 'draft';
+export type DrawerItemId = 'keys' | 'scissors' | 'tape' | 'coins' | 'notebook' | 'stamp';
+export type DeskGadgetId = 'lamp' | 'mug' | 'plant' | 'clock' | 'globe';
+
+// Pet Costumes scenario items
+export type PetAnimalId = 'dog' | 'cat' | 'bunny' | 'owl' | 'fox' | 'hamster';
+export type CostumeId = 'pirate' | 'wizard' | 'chefHat' | 'hero' | 'royal' | 'detective';
+export type AccessoryId = 'cape' | 'bowtie' | 'glasses' | 'scarf' | 'bell' | 'boots';
+export type TreatId = 'bone' | 'fish' | 'carrot' | 'berry' | 'biscuit';
+
+// Magic Portals scenario items
+export type RealmId = 'skyisles' | 'crystals' | 'clockwork' | 'deepsea' | 'starforge';
+export type RuneId = 'sunRune' | 'moonRune' | 'boltRune' | 'leafRune' | 'spiralRune';
+export type GuardianId = 'golem' | 'phoenix' | 'griffin' | 'sprite' | 'dragon';
+
+// Life Profiles scenario items
+export type ProfilePersonId = 'ava' | 'liam' | 'nora' | 'kenji' | 'priya' | 'lucas';
+export type WorkId = 'chef' | 'doctor' | 'pilot' | 'artist' | 'coder' | 'botanist';
+export type EnvironmentId = 'coast' | 'woodland' | 'cityLoft' | 'mountain' | 'greenhouse';
+export type ActivityId = 'painting' | 'cycling' | 'chess' | 'baking' | 'hiking' | 'guitar';
+export type AchievementId = 'goldMedal' | 'patent' | 'trophy' | 'bestseller' | 'marathon';
+
+// Museum Exhibits scenario items
+export type ArtifactId = 'fossil' | 'mask' | 'vase' | 'relicCrown' | 'scroll' | 'meteor';
+export type EraId = 'prehistoric' | 'ancient' | 'medieval' | 'vintage' | 'future';
+export type DisplayCaseId = 'dome' | 'velvet' | 'vault' | 'frame' | 'pedestal';
+
 export type CellValue =
   | ColorId
   | AstronautId
@@ -70,7 +145,29 @@ export type CellValue =
   | PastryId
   | AlchemistId
   | IngredientId
-  | EffectId;
+  | EffectId
+  | PlaceId
+  | WeatherId
+  | TransportId
+  | SouvenirId
+  | DeskId
+  | DrawerItemId
+  | DeskGadgetId
+  | PetAnimalId
+  | CostumeId
+  | AccessoryId
+  | TreatId
+  | RealmId
+  | RuneId
+  | GuardianId
+  | ProfilePersonId
+  | WorkId
+  | EnvironmentId
+  | ActivityId
+  | AchievementId
+  | ArtifactId
+  | EraId
+  | DisplayCaseId;
 
 /** Single-object cell or diagonally split 2-object duo cell */
 export type CellSolution = CellValue | [CellValue, CellValue];

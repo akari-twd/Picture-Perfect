@@ -195,6 +195,223 @@ const BLUEPRINTS: Record<ScenarioTheme, ScenarioBlueprint> = {
       'Master Apothecary',
     ],
   },
+  places: {
+    theme: 'places',
+    themeLabel: 'World Places',
+    colPrefix: 'Stop',
+    colStyle: 'number',
+    subjectNoun: 'stop',
+    splitRow: 'souvenir',
+    rows4: ['place', 'weather', 'transport', 'souvenir'],
+    rows5: ['place', 'weather', 'transport', 'souvenir'],
+    pools: {
+      place: ['beach', 'alps', 'castle', 'desert', 'forest', 'harbor'],
+      weather: ['sunny', 'rainy', 'snowy', 'windy', 'starry'],
+      transport: ['train', 'ship', 'balloon', 'bike', 'plane'],
+      souvenir: ['compass', 'shell', 'lantern', 'postcard', 'snowglobe'],
+    },
+    titles: [
+      'Scenic Route',
+      'Coastal Pass',
+      'Alpine Trail',
+      'Lantern Harbor',
+      'Wanderlust Log',
+      'Postcard Trail',
+      'Golden Horizon',
+      'Island Hopping',
+      'Northern Express',
+      'Compass Point',
+    ],
+    hardTitles: [
+      'Grand World Tour',
+      'Seven Landmarks',
+      'Atlas Expedition',
+      'Explorer Summit',
+      'Cross-Continent Run',
+      'Odyssey Finale',
+    ],
+  },
+  drawer: {
+    theme: 'drawer',
+    themeLabel: 'Desk & Drawers',
+    colPrefix: 'Desk',
+    colStyle: 'letter',
+    subjectNoun: 'desk',
+    splitRow: 'drawerItem',
+    rows4: ['desk', 'drawerItem', 'deskGadget', 'noteColor'],
+    rows5: ['desk', 'drawerItem', 'deskGadget', 'noteColor'],
+    pools: {
+      desk: ['oak', 'ivory', 'mint', 'walnut', 'draft'],
+      drawerItem: ['keys', 'scissors', 'tape', 'coins', 'notebook', 'stamp'],
+      deskGadget: ['lamp', 'mug', 'plant', 'clock', 'globe'],
+      noteColor: ['yellow', 'red', 'blue', 'green', 'purple', 'white'],
+    },
+    titles: [
+      'Top Drawer',
+      'Tidy Study',
+      'Lost Keys',
+      'Sticky Notes',
+      'Craft Corner',
+      'Desk Row',
+      'Hidden Stash',
+      'Morning Desk',
+      'Studio Bench',
+      'Drawer Sort',
+    ],
+    hardTitles: [
+      'Master Organizer',
+      'Secret Compartment',
+      'Archive Desks',
+      'Cluttered Studio',
+      'Executive Row',
+      'Grand Study Vault',
+    ],
+  },
+  pet: {
+    theme: 'pet',
+    themeLabel: 'Pet Costumes',
+    colPrefix: 'Pet',
+    colStyle: 'number',
+    subjectNoun: 'pet',
+    splitRow: 'accessory',
+    rows4: ['petAnimal', 'costume', 'accessory', 'treat'],
+    rows5: ['petAnimal', 'costume', 'accessory', 'treat'],
+    pools: {
+      petAnimal: ['dog', 'cat', 'bunny', 'owl', 'fox', 'hamster'],
+      costume: ['pirate', 'wizard', 'chefHat', 'hero', 'royal', 'detective'],
+      accessory: ['cape', 'bowtie', 'glasses', 'scarf', 'bell', 'boots'],
+      treat: ['bone', 'fish', 'carrot', 'berry', 'biscuit'],
+    },
+    titles: [
+      'Costume Parade',
+      'Paws & Hats',
+      'Cozy Critters',
+      'Treat Lineup',
+      'Fancy Furballs',
+      'Playful Party',
+      'Little Heroes',
+      'Backyard Ball',
+      'Snuggly Squad',
+      'Whisker Show',
+    ],
+    hardTitles: [
+      'Grand Pet Gala',
+      'Royal Masquerade',
+      'Superpet Showdown',
+      'Championship Parade',
+      'Mystery Mascots',
+      'Hall of Paws',
+    ],
+  },
+  portal: {
+    theme: 'portal',
+    themeLabel: 'Magic Portals',
+    colPrefix: 'Portal',
+    colStyle: 'letter',
+    subjectNoun: 'portal',
+    splitRow: 'rune',
+    rows4: ['portalGlow', 'realm', 'rune', 'guardian'],
+    rows5: ['portalGlow', 'realm', 'rune', 'guardian'],
+    pools: {
+      portalGlow: ['blue', 'purple', 'yellow', 'green', 'red', 'white'],
+      realm: ['skyisles', 'crystals', 'clockwork', 'deepsea', 'starforge'],
+      rune: ['sunRune', 'moonRune', 'boltRune', 'leafRune', 'spiralRune'],
+      guardian: ['golem', 'phoenix', 'griffin', 'sprite', 'dragon'],
+    },
+    titles: [
+      'Rift Gate',
+      'Rune Crossing',
+      'Shifting Arch',
+      'Skyward Door',
+      'Crystal Warp',
+      'Arcane Conduit',
+      'Twin Vortex',
+      'Starlight Arch',
+      'Realm Junction',
+      'Echo Corridor',
+    ],
+    hardTitles: [
+      'Nexus Convergence',
+      'Grand Rift Labyrinth',
+      'Astral Crossroads',
+      'Dragon Gate Trial',
+      'Infinite Portals',
+      'Sovereign Nexus',
+    ],
+  },
+  profile: {
+    theme: 'profile',
+    themeLabel: 'Life Profiles',
+    colPrefix: 'Profile',
+    colStyle: 'number',
+    subjectNoun: 'profile',
+    splitRow: 'activity',
+    rows4: ['profilePerson', 'work', 'environment', 'activity'],
+    rows5: ['profilePerson', 'work', 'environment', 'activity', 'achievement'],
+    pools: {
+      profilePerson: ['ava', 'liam', 'nora', 'kenji', 'priya', 'lucas'],
+      work: ['chef', 'doctor', 'pilot', 'artist', 'coder', 'botanist'],
+      environment: ['coast', 'woodland', 'cityLoft', 'mountain', 'greenhouse'],
+      activity: ['painting', 'cycling', 'chess', 'baking', 'hiking', 'guitar'],
+      achievement: ['goldMedal', 'patent', 'trophy', 'bestseller', 'marathon'],
+    },
+    titles: [
+      'Neighbor Directory',
+      'Career Paths',
+      'Weekend Hobbies',
+      'Spotlight Bio',
+      'Town Portraits',
+      'Community Board',
+      'Daily Routines',
+      'Passion Projects',
+      'Home & Work',
+      'Life Stories',
+    ],
+    hardTitles: [
+      'Hall of Achievers',
+      'Grand Biography',
+      'Global Alumni',
+      'Masterminds Board',
+      'Milestone Gala',
+      'Legend Profiles',
+    ],
+  },
+  museum: {
+    theme: 'museum',
+    themeLabel: 'Museum Exhibits',
+    colPrefix: 'Case',
+    colStyle: 'letter',
+    subjectNoun: 'exhibit',
+    splitRow: 'artifact',
+    rows4: ['galleryColor', 'artifact', 'era', 'displayCase'],
+    rows5: ['galleryColor', 'artifact', 'era', 'displayCase'],
+    pools: {
+      galleryColor: ['yellow', 'blue', 'red', 'purple', 'green', 'white'],
+      artifact: ['fossil', 'mask', 'vase', 'relicCrown', 'scroll', 'meteor'],
+      era: ['prehistoric', 'ancient', 'medieval', 'vintage', 'future'],
+      displayCase: ['dome', 'velvet', 'vault', 'frame', 'pedestal'],
+    },
+    titles: [
+      'East Wing',
+      'Relic Hall',
+      'Fossil Gallery',
+      'Curator Notes',
+      'Ancient Vault',
+      'Golden Wing',
+      'Time Capsule',
+      'Artifact Row',
+      'Star Archive',
+      'Royal Gallery',
+    ],
+    hardTitles: [
+      'Grand Exhibition',
+      'Curator Finale',
+      'Lost Civilizations',
+      'Midnight Museum',
+      'Imperial Treasury',
+      'Centuries Hall',
+    ],
+  },
 };
 
 const DURATION_DAYS: Record<DurationId, number> = {
@@ -287,7 +504,11 @@ function buildDeductiveSpatialClue(
   }
 
   const isSubjectRow =
-    targetRow === 'person' || targetRow === 'barista' || targetRow === 'alchemist';
+    targetRow === 'person' ||
+    targetRow === 'barista' ||
+    targetRow === 'alchemist' ||
+    targetRow === 'profilePerson' ||
+    targetRow === 'petAnimal';
 
   return !isSubjectRow && rng() < 0.5
     ? [
@@ -384,6 +605,54 @@ function buildChainedSameColClue(
       { type: 'text', value: '.' },
     ];
   }
+  if (theme === 'places') {
+    return [
+      { type: 'item', row: targetRow, id: targetVal },
+      { type: 'text', value: ' belongs to the same trip stop as ' },
+      { type: 'item', row: anchorRow, id: anchorVal },
+      { type: 'text', value: '.' },
+    ];
+  }
+  if (theme === 'drawer') {
+    return [
+      { type: 'item', row: targetRow, id: targetVal },
+      { type: 'text', value: ' belongs to the same desk as ' },
+      { type: 'item', row: anchorRow, id: anchorVal },
+      { type: 'text', value: '.' },
+    ];
+  }
+  if (theme === 'pet') {
+    return [
+      { type: 'item', row: targetRow, id: targetVal },
+      { type: 'text', value: ' belongs to the same pet as ' },
+      { type: 'item', row: anchorRow, id: anchorVal },
+      { type: 'text', value: '.' },
+    ];
+  }
+  if (theme === 'portal') {
+    return [
+      { type: 'item', row: targetRow, id: targetVal },
+      { type: 'text', value: ' connects to the same portal as ' },
+      { type: 'item', row: anchorRow, id: anchorVal },
+      { type: 'text', value: '.' },
+    ];
+  }
+  if (theme === 'profile') {
+    return [
+      { type: 'item', row: targetRow, id: targetVal },
+      { type: 'text', value: ' appears on the same profile as ' },
+      { type: 'item', row: anchorRow, id: anchorVal },
+      { type: 'text', value: '.' },
+    ];
+  }
+  if (theme === 'museum') {
+    return [
+      { type: 'item', row: targetRow, id: targetVal },
+      { type: 'text', value: ' is displayed in the same case as ' },
+      { type: 'item', row: anchorRow, id: anchorVal },
+      { type: 'text', value: '.' },
+    ];
+  }
   return [
     { type: 'item', row: targetRow, id: targetVal },
     { type: 'text', value: ' shares a shelf with ' },
@@ -392,8 +661,78 @@ function buildChainedSameColClue(
   ];
 }
 
+const ALL_THEMES: ScenarioTheme[] = [
+  'rocket',
+  'architect',
+  'cafe',
+  'potion',
+  'places',
+  'drawer',
+  'pet',
+  'portal',
+  'profile',
+  'museum',
+];
+
+const COLUMN_LABEL_VARIANTS: Record<ScenarioTheme, string[]> = {
+  rocket: ['Rocket', 'Shuttle', 'Orbiter', 'Pod'],
+  architect: ['Architect', 'Studio', 'Site', 'Crew'],
+  cafe: ['Counter', 'Table', 'Bar', 'Order'],
+  potion: ['Shelf', 'Cauldron', 'Rack', 'Vial'],
+  places: ['Stop', 'Trip', 'Postcard', 'Route'],
+  drawer: ['Desk', 'Drawer', 'Cabinet', 'Bench'],
+  pet: ['Pet', 'Buddy', 'Critter', 'Pal'],
+  portal: ['Portal', 'Gate', 'Rift', 'Arch'],
+  profile: ['Profile', 'Member', 'Bio', 'Resident'],
+  museum: ['Case', 'Exhibit', 'Display', 'Pedestal'],
+};
+
 /**
- * Deterministically generates a 100% uniquely solvable, lock-safe puzzle level for any id (1..200).
+ * Generates a 500-level theme schedule where:
+ * - Levels 1..10 visit ALL 10 distinct worlds with zero repeats
+ * - Every 10-level block visits all 10 worlds in a fresh shuffled order
+ * - No scenario ever repeats within 6 levels (zero back-to-back or nearby repeats!)
+ */
+const THEME_SCHEDULE: ScenarioTheme[] = (() => {
+  const rng = createRng(987654321);
+  const seq: ScenarioTheme[] = [...ALL_THEMES]; // Levels 1..10: all 10 worlds once!
+  const MIN_GAP = 6;
+
+  while (seq.length < 520) {
+    let chosenBlock: ScenarioTheme[] | null = null;
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const candidate = shuffle(ALL_THEMES, rng);
+      let ok = true;
+      for (let i = 0; i < candidate.length; i++) {
+        const theme = candidate[i];
+        const pos = seq.length + i;
+        for (let back = 1; back <= MIN_GAP; back++) {
+          const prevIdx = pos - back;
+          if (prevIdx < 0) break;
+          const prevTheme = prevIdx < seq.length ? seq[prevIdx] : candidate[prevIdx - seq.length];
+          if (prevTheme === theme) {
+            ok = false;
+            break;
+          }
+        }
+        if (!ok) break;
+      }
+      if (ok) {
+        chosenBlock = candidate;
+        break;
+      }
+    }
+    if (!chosenBlock) {
+      // Deterministic safe fallback: repeat previous block shifted by 0 (exact gap = 10!)
+      chosenBlock = seq.slice(seq.length - ALL_THEMES.length);
+    }
+    seq.push(...chosenBlock);
+  }
+  return seq;
+})();
+
+/**
+ * Deterministically generates a 100% uniquely solvable, lock-safe puzzle level for any id (1..500).
  * Zero easy giveaways: no rule-filler cards, no direct links to pre-revealed starter cells,
  * prefers multi-step chains, ambiguous-side neighbor deductions, between clues, and half/end exclusions!
  */
@@ -401,9 +740,12 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
   const rng = createRng(id * 2654435761 + 1013904223);
   const isHard = id % 5 === 0;
 
-  const themes: ScenarioTheme[] = ['rocket', 'architect', 'cafe', 'potion'];
-  const theme = themes[(id - 1) % themes.length];
+  const theme = THEME_SCHEDULE[(id - 1) % THEME_SCHEDULE.length];
   const bp = BLUEPRINTS[theme];
+  const appearanceIdx = Math.floor((id - 1) / ALL_THEMES.length);
+  const variantPrefixes = COLUMN_LABEL_VARIANTS[theme];
+  const colPrefix = variantPrefixes[appearanceIdx % variantPrefixes.length];
+  const effectiveBp: ScenarioBlueprint = { ...bp, colPrefix };
 
   const maxColsForTheme = theme === 'cafe' ? 4 : 5;
   const colCount = isHard
@@ -414,14 +756,17 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
     ? maxColsForTheme
     : 4;
 
-  const rows: RowId[] =
-    isHard && theme === 'architect'
-      ? [...bp.rows5]
-      : id <= 4 && !isHard
-      ? bp.rows4.slice(0, 3)
-      : [...bp.rows4];
+  const useFiveRows =
+    (isHard && (theme === 'architect' || theme === 'profile')) ||
+    (theme === 'profile' && (id >= 9 || rng() < 0.65));
 
-  const columnNames = Array.from({ length: colCount }, (_, i) => formatColumnName(bp, i));
+  const rows: RowId[] = useFiveRows
+    ? [...bp.rows5]
+    : id <= 4 && !isHard
+    ? bp.rows4.slice(0, 3)
+    : [...bp.rows4];
+
+  const columnNames = Array.from({ length: colCount }, (_, i) => formatColumnName(effectiveBp, i));
 
   const solution: Partial<Record<RowId, CellSolution[]>> = {};
   const options: Partial<Record<RowId, CellValue[]>> = {};
@@ -431,7 +776,7 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
   const dupRowCount = isHard ? Math.min(2, dupEligibleRows.length) : id >= 3 ? 1 : 0;
   const dupRows = new Set<RowId>(shuffle(dupEligibleRows, rng).slice(0, dupRowCount));
 
-  // Diagonally split 2-object cells
+  // Diagonally split 2-object cells (extra frequent inside Desk Drawers & Life Profiles!)
   const splitCells = new Set<CellKey>();
   if (isHard) {
     if (rows.includes(bp.splitRow) && !dupRows.has(bp.splitRow)) {
@@ -440,7 +785,15 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
     if (theme === 'architect' && rows.includes('person') && !dupRows.has('person')) {
       splitCells.add(makeCellKey('person', Math.floor(rng() * colCount)));
     }
-  } else if (id >= 6 && rng() < 0.72 && rows.includes(bp.splitRow) && !dupRows.has(bp.splitRow)) {
+    if (theme === 'profile' && rows.includes('achievement') && !dupRows.has('achievement')) {
+      splitCells.add(makeCellKey('achievement', Math.floor(rng() * colCount)));
+    }
+  } else if (
+    id >= 6 &&
+    (theme === 'drawer' || rng() < 0.72) &&
+    rows.includes(bp.splitRow) &&
+    !dupRows.has(bp.splitRow)
+  ) {
     splitCells.add(makeCellKey(bp.splitRow, Math.floor(rng() * colCount)));
   }
 

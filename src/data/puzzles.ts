@@ -1,7 +1,7 @@
 import { PuzzleLevel, getSolutionValues } from '../types/game';
 import { generateProceduralLevel } from './levelGenerator';
 
-export const TOTAL_LEVELS = 200;
+export const TOTAL_LEVELS = 500;
 
 /** Signature handcrafted missions with crisp, single-fact deductive clues (zero easy giveaways!) */
 const HANDCRAFTED_LEVELS: Record<number, PuzzleLevel> = {
@@ -889,10 +889,10 @@ function scrambleLevelOptions(level: PuzzleLevel): PuzzleLevel {
   };
 }
 
-/** Full 200-level campaign (every 5th level is a Hard milestone!) */
+/** Full 500-level campaign across 10 non-repeating worlds (every 5th level is a Hard milestone!) */
 export const PUZZLE_LEVELS: PuzzleLevel[] = Array.from({ length: TOTAL_LEVELS }, (_, idx) => {
   const id = idx + 1;
-  const raw = HANDCRAFTED_LEVELS[id] ?? generateProceduralLevel(id);
+  const raw = (id <= 4 ? HANDCRAFTED_LEVELS[id] : undefined) ?? generateProceduralLevel(id);
   return scrambleLevelOptions(raw);
 });
 

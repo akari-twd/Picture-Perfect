@@ -333,14 +333,34 @@ export default function App() {
 
       if (!valToPlace) return;
 
-      // Place valToPlace into this square AND auto-fill into EVERY other square in the same row
-      // (whether single cell OR 2-object split square!) that shares this exact item!
+      // Helper: check if a cell is currently locked given a placement count and override set
+      const isCellLockedAt = (
+        ck: CellKey,
+        placements: number,
+        overrides: Set<CellKey>
+      ): boolean => {
+        if (overrides.has(ck)) return false;
+        const threshold = level.locks[ck];
+        return Boolean(threshold && threshold - placements > 0);
+      };
+
+      const nextUnlockedOverrides = [...levelState.unlockedOverrides];
+      const overrideSet = new Set<CellKey>(nextUnlockedOverrides);
+
+      // Place valToPlace into this square AND auto-fill into any currently UNLOCKED matching
+      // partner squares in the same row. Locked squares stay hidden until their lock limit ends!
       const rowSol = level.solution[row] ?? [];
       rowSol.forEach((partnerSol, cIdx) => {
         const partnerVals = getSolutionValues(partnerSol);
         if (!partnerVals.includes(valToPlace)) return;
 
         const partnerKey = makeCellKey(row, cIdx);
+        if (
+          partnerKey !== key &&
+          isCellLockedAt(partnerKey, levelState.correctPlacements, overrideSet)
+        ) {
+          return;
+        }
         const currentPlaced = nextRevealedItems[partnerKey] ?? [];
         if (currentPlaced.includes(valToPlace)) return;
 
@@ -351,35 +371,46 @@ export default function App() {
 
       if (newlyPlacedCount === 0) return;
 
-      const nextPlacements = levelState.correctPlacements + newlyPlacedCount;
+      let nextPlacements = levelState.correctPlacements + newlyPlacedCount;
       const newlyUnlocked = new Set<CellKey>();
-      const nextUnlockedOverrides = [...levelState.unlockedOverrides];
 
-      // If any matching partner square (single or split) was locked behind a padlock, pop it open so the newly appeared object is visible!
-      keysToAnimate.forEach((rk) => {
-        if (
-          level.locks[rk] &&
-          !unlockedOverrideSet.has(rk) &&
-          (level.locks[rk] ?? 0) - levelState.correctPlacements > 0
-        ) {
-          newlyUnlocked.add(rk);
-          nextUnlockedOverrides.push(rk);
-        }
-      });
+      // Detect padlocks that just reached 0; once a padlock unlocks, reveal any matching
+      // answers that were already placed in another square in that same row!
+      let unlockedChanged = true;
+      while (unlockedChanged) {
+        unlockedChanged = false;
+        (Object.keys(level.locks) as CellKey[]).forEach((lockKey) => {
+          const threshold = level.locks[lockKey];
+          if (
+            threshold &&
+            !overrideSet.has(lockKey) &&
+            !newlyUnlocked.has(lockKey) &&
+            threshold - levelState.correctPlacements > 0 &&
+            threshold - nextPlacements <= 0
+          ) {
+            newlyUnlocked.add(lockKey);
+            unlockedChanged = true;
 
-      // Detect any other padlocks on the board that just hit 0
-      (Object.keys(level.locks) as CellKey[]).forEach((lockKey) => {
-        const threshold = level.locks[lockKey];
-        if (
-          threshold &&
-          !unlockedOverrideSet.has(lockKey) &&
-          !newlyUnlocked.has(lockKey) &&
-          threshold - levelState.correctPlacements > 0 &&
-          threshold - nextPlacements <= 0
-        ) {
-          newlyUnlocked.add(lockKey);
-        }
-      });
+            const { row: lRow, col: lCol } = parseCellKey(lockKey);
+            const lockSolVals = getSolutionValues(level.solution[lRow]?.[lCol]);
+            const revealedInRow = new Set<CellValue>();
+            for (let c = 0; c < level.columnNames.length; c++) {
+              const otherKey = makeCellKey(lRow, c);
+              if (otherKey === lockKey) continue;
+              (nextRevealedItems[otherKey] ?? []).forEach((v) => revealedInRow.add(v));
+            }
+            const existingInLock = nextRevealedItems[lockKey] ?? [];
+            const matchingToReveal = lockSolVals.filter(
+              (v) => revealedInRow.has(v) && !existingInLock.includes(v)
+            );
+            if (matchingToReveal.length > 0) {
+              nextRevealedItems[lockKey] = [...existingInLock, ...matchingToReveal];
+              keysToAnimate.push(lockKey);
+              nextPlacements += matchingToReveal.length;
+            }
+          }
+        });
+      }
 
       const nextEliminated: Partial<Record<CellKey, CellValue[]>> = {
         ...levelState.eliminated,
@@ -661,13 +692,103 @@ export default function App() {
     if (selectedCell && getLockRemaining(selectedCell) > 0) {
       sound.unlock();
       setProgress((prev) => ({ ...prev, erasers: prev.erasers - 1 }));
+
+      const nextRevealed: Partial<Record<CellKey, CellValue[]>> = {
+        ...levelState.revealedItems,
+      };
+      const nextOverrides = [...levelState.unlockedOverrides, selectedCell];
+      const overrideSet = new Set<CellKey>(nextOverrides);
+      const newlyUnlocked = new Set<CellKey>([selectedCell]);
+      const newlyAnimated: CellKey[] = [];
+      let nextPlacements = levelState.correctPlacements;
+
+      const revealMatchingForUnlocked = (ck: CellKey) => {
+        const { row: lRow, col: lCol } = parseCellKey(ck);
+        const lockSolVals = getSolutionValues(level.solution[lRow]?.[lCol]);
+        const revealedInRow = new Set<CellValue>();
+        for (let c = 0; c < level.columnNames.length; c++) {
+          const otherKey = makeCellKey(lRow, c);
+          if (otherKey === ck) continue;
+          (nextRevealed[otherKey] ?? []).forEach((v) => revealedInRow.add(v));
+        }
+        const existingInLock = nextRevealed[ck] ?? [];
+        const matchingToReveal = lockSolVals.filter(
+          (v) => revealedInRow.has(v) && !existingInLock.includes(v)
+        );
+        if (matchingToReveal.length > 0) {
+          nextRevealed[ck] = [...existingInLock, ...matchingToReveal];
+          newlyAnimated.push(ck);
+          nextPlacements += matchingToReveal.length;
+        }
+      };
+
+      revealMatchingForUnlocked(selectedCell);
+
+      let unlockedChanged = true;
+      while (unlockedChanged) {
+        unlockedChanged = false;
+        (Object.keys(level.locks) as CellKey[]).forEach((lockKey) => {
+          const threshold = level.locks[lockKey];
+          if (
+            threshold &&
+            !overrideSet.has(lockKey) &&
+            !newlyUnlocked.has(lockKey) &&
+            threshold - levelState.correctPlacements > 0 &&
+            threshold - nextPlacements <= 0
+          ) {
+            newlyUnlocked.add(lockKey);
+            unlockedChanged = true;
+            revealMatchingForUnlocked(lockKey);
+          }
+        });
+      }
+
+      const nextSolved = countSolvedItems(level, nextRevealed);
+      const isComplete = nextSolved >= totalRequiredItems;
+
       setLevelState((prev) => ({
         ...prev,
-        unlockedOverrides: [...prev.unlockedOverrides, selectedCell],
+        revealedItems: nextRevealed,
+        correctPlacements: nextPlacements,
+        checkedClues: mergeAutoCheckedClues(level, nextRevealed, prev.checkedClues, isComplete),
+        unlockedOverrides: nextOverrides,
       }));
-      setJustUnlockedCells(new Set([selectedCell]));
+      setJustUnlockedCells(newlyUnlocked);
       scheduleTimeout(() => setJustUnlockedCells(new Set()), 700);
+      if (newlyAnimated.length > 0) {
+        setJustSolvedCells(new Set<CellKey>(newlyAnimated));
+        scheduleTimeout(() => setJustSolvedCells(new Set()), 480);
+      }
       setHintMessage('Padlock unlocked early with Magic Eraser!');
+
+      if (isComplete) {
+        const perfectBonus = levelState.hearts === level.maxHearts ? 25 : 0;
+        const alreadySolved = Boolean(progress.completedLevels[level.id]);
+        const earned = alreadySolved
+          ? Math.round(level.rewardCoins * 0.4)
+          : level.rewardCoins + perfectBonus;
+
+        setLastCoinsEarned(earned);
+        setSelectedCell(null);
+        setProgress((prev) => {
+          const prevRecord = prev.completedLevels[level.id];
+          const bestHearts = prevRecord
+            ? Math.max(prevRecord.bestHearts, levelState.hearts)
+            : levelState.hearts;
+          return {
+            ...prev,
+            coins: prev.coins + earned,
+            completedLevels: {
+              ...prev.completedLevels,
+              [level.id]: { bestHearts, maxHearts: level.maxHearts },
+            },
+          };
+        });
+        scheduleTimeout(() => {
+          sound.victory();
+          setGameState('LEVEL_COMPLETE');
+        }, 420);
+      }
       return;
     }
 
@@ -728,11 +849,16 @@ export default function App() {
     gameState,
     getLockRemaining,
     level,
+    levelState.correctPlacements,
     levelState.eliminated,
+    levelState.hearts,
     levelState.revealedItems,
+    levelState.unlockedOverrides,
+    progress.completedLevels,
     progress.erasers,
     scheduleTimeout,
     selectedCell,
+    totalRequiredItems,
   ]);
 
   const handleRefillHearts = useCallback(() => {

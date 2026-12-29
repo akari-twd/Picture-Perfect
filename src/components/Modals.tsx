@@ -3,10 +3,11 @@ import { X, Play, RotateCcw, Map, HelpCircle, Check, Sparkles, Flame } from 'luc
 import { PlayerProgress, PuzzleLevel, ScenarioTheme } from '../types/game';
 import { CoinIcon, HeartIcon, LiveRocketPortrait, PadlockIcon } from './GameIcons';
 import {
-  LiveArchitectPortrait,
-  LiveCafePortrait,
-  LivePotionPortrait,
-} from './ScenarioIcons';
+  LiveDrawerPortrait,
+  LivePetPortrait,
+  LivePortalPortrait,
+  LiveProfilePortrait,
+} from './ExtendedWorldIcons';
 
 export function isLevelUnlocked(
   levelId: number,
@@ -64,19 +65,20 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   return (
     <div className="min-h-screen sky-wallpaper flex flex-col items-center justify-center px-4 py-8">
       <div className="w-full max-w-[820px] rounded-3xl bg-white/94 border-[3px] border-[#231F20] shadow-[0_8px_0_rgba(35,31,32,0.16)] p-6 sm:p-10 text-center">
-        {/* All 4 Scenarios Live Showcase */}
-        <div className="flex items-center justify-center gap-3 sm:gap-5 mb-6">
+        {/* Multi-World Live Showcase */}
+        <div className="flex items-center justify-center gap-2.5 sm:gap-4 mb-6 flex-wrap">
           <LiveRocketPortrait color="red" astronaut="maya" destination="rosalia" colIndex={0} />
-          <LiveArchitectPortrait person="haruto" experience="senior" building="school" problem="crack" colIndex={1} />
-          <LiveCafePortrait barista="hana" apron="green" drink="matcha" pastry="croissant" colIndex={2} />
-          <LivePotionPortrait alchemist="rowan" flask="purple" ingredient="starlight" effect="flight" colIndex={3} />
+          <LiveDrawerPortrait desk="oak" drawerItem="keys" deskGadget="lamp" noteColor="yellow" colIndex={1} />
+          <LivePetPortrait petAnimal="dog" costume="pirate" accessory="scarf" treat="bone" colIndex={2} />
+          <LivePortalPortrait portalGlow="purple" realm="skyisles" rune="sunRune" guardian="dragon" colIndex={3} />
+          <LiveProfilePortrait profilePerson="ava" work="artist" environment="coast" activity="painting" achievement="trophy" colIndex={4} />
         </div>
 
         <h1 className="font-display font-bold text-[38px] sm:text-[50px] leading-[1.06] text-[#2B2524] tracking-tight text-balance">
           Picture Perfect
         </h1>
-        <p className="mt-2.5 text-[15px] sm:text-[17px] font-bold text-[#526878] max-w-[560px] mx-auto leading-relaxed">
-          Visual logic puzzles across Space Rockets, City Architects, Cozy Cafés, and Potion Shops — complete each level to unlock the next challenge.
+        <p className="mt-2.5 text-[15px] sm:text-[17px] font-bold text-[#526878] max-w-[580px] mx-auto leading-relaxed">
+          500 visual logic puzzles across 10 worlds — Space Rockets, Architects, Places, Desk Drawers, Pet Costumes, Portals, Life Profiles &amp; more. Finish each level to unlock the next!
         </p>
 
         {/* Primary Play Action */}
@@ -152,7 +154,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             <div>
               <p className="font-display font-bold text-[14px] text-[#2B2524]">Hard Every 5 Levels</p>
               <p className="text-[12.5px] font-bold text-[#5D7282] leading-snug mt-0.5">
-                Levels 5, 10, 15… up to 200 feature larger boards, 2 hearts, and bigger coin rewards.
+                Levels 5, 10, 15… up to 500 feature larger boards, 2 hearts, and bigger coin rewards.
               </p>
             </div>
           </div>
@@ -164,23 +166,31 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
 type LevelFilter = 'all' | ScenarioTheme | 'hard';
 
-const CHAPTER_RANGES: Array<{ label: string; start: number; end: number }> = [
-  { label: '1–25', start: 1, end: 25 },
-  { label: '26–50', start: 26, end: 50 },
-  { label: '51–75', start: 51, end: 75 },
-  { label: '76–100', start: 76, end: 100 },
-  { label: '101–125', start: 101, end: 125 },
-  { label: '126–150', start: 126, end: 150 },
-  { label: '151–175', start: 151, end: 175 },
-  { label: '176–200', start: 176, end: 200 },
-];
-
 const THEME_ACCENT: Record<ScenarioTheme, string> = {
   rocket: 'text-[#C94B4B]',
   architect: 'text-[#2C6E91]',
   cafe: 'text-[#A65E38]',
   potion: 'text-[#6F4AA8]',
+  places: 'text-[#0F766E]',
+  drawer: 'text-[#9A5B25]',
+  pet: 'text-[#BE185D]',
+  portal: 'text-[#4338CA]',
+  profile: 'text-[#15803D]',
+  museum: 'text-[#B45309]',
 };
+
+const THEME_TAB_LABELS: Array<{ id: ScenarioTheme; label: string }> = [
+  { id: 'rocket', label: 'Rockets' },
+  { id: 'architect', label: 'Architects' },
+  { id: 'cafe', label: 'Café' },
+  { id: 'potion', label: 'Potions' },
+  { id: 'places', label: 'Places' },
+  { id: 'drawer', label: 'Drawers' },
+  { id: 'pet', label: 'Pets' },
+  { id: 'portal', label: 'Portals' },
+  { id: 'profile', label: 'Profiles' },
+  { id: 'museum', label: 'Museum' },
+];
 
 interface LevelSelectModalProps {
   levels: PuzzleLevel[];
@@ -202,13 +212,16 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
     [levels, progress.completedLevels]
   );
 
-  const unlockedChapters = useMemo(
-    () =>
-      CHAPTER_RANGES.filter((ch) =>
-        unlockedLevels.some((l) => l.id >= ch.start && l.id <= ch.end)
-      ),
-    [unlockedLevels]
-  );
+  const unlockedChapters = useMemo(() => {
+    const chapters: Array<{ label: string; start: number; end: number }> = [];
+    for (let start = 1; start <= levels.length; start += 25) {
+      const end = Math.min(levels.length, start + 24);
+      if (unlockedLevels.some((l) => l.id >= start && l.id <= end)) {
+        chapters.push({ label: `${start}–${end}`, start, end });
+      }
+    }
+    return chapters;
+  }, [levels.length, unlockedLevels]);
 
   const initialChapter = Math.max(
     0,
@@ -226,17 +239,10 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
     const tabs: Array<{ id: LevelFilter; label: string }> = [
       { id: 'all', label: `Unlocked (${unlockedLevels.length})` },
     ];
-    if (unlockedLevels.some((l) => l.theme === 'rocket')) {
-      tabs.push({ id: 'rocket', label: 'Rockets' });
-    }
-    if (unlockedLevels.some((l) => l.theme === 'architect')) {
-      tabs.push({ id: 'architect', label: 'Architects' });
-    }
-    if (unlockedLevels.some((l) => l.theme === 'cafe')) {
-      tabs.push({ id: 'cafe', label: 'Café' });
-    }
-    if (unlockedLevels.some((l) => l.theme === 'potion')) {
-      tabs.push({ id: 'potion', label: 'Potions' });
+    for (const t of THEME_TAB_LABELS) {
+      if (unlockedLevels.some((l) => l.theme === t.id)) {
+        tabs.push(t);
+      }
     }
     if (unlockedLevels.some((l) => l.isHardLevel)) {
       tabs.push({ id: 'hard', label: 'Hard' });
@@ -435,7 +441,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => (
 
       <div className="p-6 space-y-3.5 text-[14px] font-bold text-[#425563] leading-relaxed">
         <p>
-          <strong className="text-[#231F20]">1. Multiple Scenarios:</strong> Progress through 200 levels rotating across Space Rockets, City Architects, Cozy Cafés, and Potion Shops. Every 5th level (5, 10, 15…) is a <strong>Hard</strong> challenge!
+          <strong className="text-[#231F20]">1. 10 Worlds &amp; 500 Levels:</strong> Unlock levels one by one across Space Rockets, Architects, Places, Desk &amp; Drawers, Pet Costumes, Magic Portals, Life Profiles, Café, Potions, and Museum Exhibits. Every 5th level is a <strong>Hard</strong> challenge!
         </p>
         <p>
           <strong className="text-[#231F20]">2. Matching Borders & Split Squares:</strong> Squares with the same colored border and corner share the <strong>exact same answer</strong>. Diagonally split squares hold <strong>two objects</strong> — one in each half!
@@ -536,7 +542,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
             onClick={onOpenLevels}
             className="w-full py-3.5 rounded-2xl bg-[#4BB543] hover:bg-[#3EA137] text-white font-display font-bold text-[18px] border-[2.5px] border-[#231F20] shadow-[0_4px_0_#231F20] active:translate-y-0.5 transition-all"
           >
-            All 200 Levels Cleared!
+            All 500 Levels Cleared!
           </button>
         )}
 

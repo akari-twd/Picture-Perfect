@@ -1,23 +1,45 @@
 import React from 'react';
 import {
+  AccessoryId,
+  AchievementId,
+  ActivityId,
   AlchemistId,
   ArchitectPersonId,
+  ArtifactId,
   AstronautId,
   BaristaId,
   BuildingId,
   CellValue,
   ColorId,
+  CostumeId,
+  DeskGadgetId,
+  DeskId,
   DestinationId,
+  DisplayCaseId,
+  DrawerItemId,
   DrinkId,
   DurationId,
   EffectId,
+  EnvironmentId,
+  EraId,
   ExperienceId,
   ExpressionId,
+  GuardianId,
   IngredientId,
   PastryId,
+  PetAnimalId,
+  PlaceId,
   ProblemId,
+  ProfilePersonId,
+  RealmId,
   RowId,
+  RuneId,
   ScenarioTheme,
+  SouvenirId,
+  TransportId,
+  TreatId,
+  WeatherId,
+  WorkId,
 } from '../types/game';
 import {
   ASTRONAUT_META,
@@ -30,6 +52,16 @@ import {
   LiveRocketPortrait,
   PlanetIcon,
 } from './GameIcons';
+import {
+  ExtendedCellGraphic,
+  LiveDrawerPortrait,
+  LiveMuseumPortrait,
+  LivePetPortrait,
+  LivePlacesPortrait,
+  LivePortalPortrait,
+  LiveProfilePortrait,
+  getExtendedItemMeta,
+} from './ExtendedWorldIcons';
 
 export const THEME_STYLE: Record<
   ScenarioTheme,
@@ -79,6 +111,60 @@ export const THEME_STYLE: Record<
     levelPillHover: 'hover:bg-[#5C3B8F]',
     accentText: 'text-[#6F4AA8]',
   },
+  places: {
+    wallpaperClass: 'places-wallpaper',
+    headerBg: 'bg-[#DDF2EE]',
+    headerHighlightBg: 'bg-[#FEF0C7]',
+    headerBorder: 'border-[#B2D6CF]',
+    levelPillBg: 'bg-[#0F766E]',
+    levelPillHover: 'hover:bg-[#0B5D57]',
+    accentText: 'text-[#0F766E]',
+  },
+  drawer: {
+    wallpaperClass: 'drawer-wallpaper',
+    headerBg: 'bg-[#F3E7D3]',
+    headerHighlightBg: 'bg-[#FCE3B3]',
+    headerBorder: 'border-[#D1BFA2]',
+    levelPillBg: 'bg-[#9A5B25]',
+    levelPillHover: 'hover:bg-[#7F491C]',
+    accentText: 'text-[#9A5B25]',
+  },
+  pet: {
+    wallpaperClass: 'pet-wallpaper',
+    headerBg: 'bg-[#FCE2EA]',
+    headerHighlightBg: 'bg-[#FDE6B6]',
+    headerBorder: 'border-[#E1B6C4]',
+    levelPillBg: 'bg-[#BE185D]',
+    levelPillHover: 'hover:bg-[#9D174D]',
+    accentText: 'text-[#BE185D]',
+  },
+  portal: {
+    wallpaperClass: 'portal-wallpaper',
+    headerBg: 'bg-[#E1E7FA]',
+    headerHighlightBg: 'bg-[#EEDBFF]',
+    headerBorder: 'border-[#BCC5E6]',
+    levelPillBg: 'bg-[#4338CA]',
+    levelPillHover: 'hover:bg-[#3730A3]',
+    accentText: 'text-[#4338CA]',
+  },
+  profile: {
+    wallpaperClass: 'profile-wallpaper',
+    headerBg: 'bg-[#E0EFE2]',
+    headerHighlightBg: 'bg-[#FEF0C7]',
+    headerBorder: 'border-[#B8D1BC]',
+    levelPillBg: 'bg-[#15803D]',
+    levelPillHover: 'hover:bg-[#166534]',
+    accentText: 'text-[#15803D]',
+  },
+  museum: {
+    wallpaperClass: 'museum-wallpaper',
+    headerBg: 'bg-[#EFE6D4]',
+    headerHighlightBg: 'bg-[#FDE6B6]',
+    headerBorder: 'border-[#CFC1A4]',
+    levelPillBg: 'bg-[#B45309]',
+    levelPillHover: 'hover:bg-[#92400E]',
+    accentText: 'text-[#B45309]',
+  },
 };
 
 export const ROW_LABELS: Record<RowId, string> = {
@@ -99,6 +185,31 @@ export const ROW_LABELS: Record<RowId, string> = {
   flask: 'Flask',
   ingredient: 'Ingredient',
   effect: 'Effect',
+  place: 'Place',
+  weather: 'Weather',
+  transport: 'Transport',
+  souvenir: 'Souvenir',
+  desk: 'Desk',
+  drawerItem: 'In Drawer',
+  deskGadget: 'On Desk',
+  noteColor: 'Sticky Note',
+  petAnimal: 'Pet',
+  costume: 'Costume',
+  accessory: 'Accessory',
+  treat: 'Treat',
+  portalGlow: 'Portal Glow',
+  realm: 'Realm',
+  rune: 'Rune Key',
+  guardian: 'Guardian',
+  profilePerson: 'Person',
+  work: 'Work',
+  environment: 'Environment',
+  activity: 'Activity',
+  achievement: 'Achievement',
+  galleryColor: 'Gallery',
+  artifact: 'Artifact',
+  era: 'Era',
+  displayCase: 'Display',
 };
 
 // ============================================================================
@@ -230,7 +341,10 @@ export function getUnifiedItemMeta(
   switch (row) {
     case 'color':
     case 'apron':
-    case 'flask': {
+    case 'flask':
+    case 'noteColor':
+    case 'portalGlow':
+    case 'galleryColor': {
       const m = COLOR_META[value as ColorId];
       return { name: m.name, textHex: m.textHex };
     }
@@ -274,6 +388,11 @@ export function getUnifiedItemMeta(
       return INGREDIENT_META[value as IngredientId];
     case 'effect':
       return EFFECT_META[value as EffectId];
+    default: {
+      const ext = getExtendedItemMeta(row, value);
+      if (ext) return ext;
+      return { name: String(value), textHex: '#231F20' };
+    }
   }
 }
 
@@ -796,6 +915,9 @@ export const UnifiedCellGraphic: React.FC<{
     case 'color':
     case 'apron':
     case 'flask':
+    case 'noteColor':
+    case 'portalGlow':
+    case 'galleryColor':
       return <ColorDiscIcon id={value as ColorId} size={size} />;
     case 'astronaut':
       return <AstronautFaceIcon id={value as AstronautId} size={size + 2} />;
@@ -825,6 +947,8 @@ export const UnifiedCellGraphic: React.FC<{
       return <IngredientIcon id={value as IngredientId} size={size} />;
     case 'effect':
       return <EffectIcon id={value as EffectId} size={size} />;
+    default:
+      return <ExtendedCellGraphic row={row} value={value} size={size} />;
   }
 };
 
@@ -1137,6 +1261,73 @@ export const LiveColumnPortrait: React.FC<{
           flask={first('flask') as ColorId | null}
           ingredient={first('ingredient') as IngredientId | null}
           effect={first('effect') as EffectId | null}
+          isCelebrating={isCelebrating}
+          colIndex={colIndex}
+        />
+      );
+    case 'places':
+      return (
+        <LivePlacesPortrait
+          place={first('place') as PlaceId | null}
+          weather={first('weather') as WeatherId | null}
+          transport={first('transport') as TransportId | null}
+          souvenir={first('souvenir') as SouvenirId | null}
+          isCelebrating={isCelebrating}
+          colIndex={colIndex}
+        />
+      );
+    case 'drawer':
+      return (
+        <LiveDrawerPortrait
+          desk={first('desk') as DeskId | null}
+          drawerItem={first('drawerItem') as DrawerItemId | null}
+          deskGadget={first('deskGadget') as DeskGadgetId | null}
+          noteColor={first('noteColor') as ColorId | null}
+          isCelebrating={isCelebrating}
+          colIndex={colIndex}
+        />
+      );
+    case 'pet':
+      return (
+        <LivePetPortrait
+          petAnimal={first('petAnimal') as PetAnimalId | null}
+          costume={first('costume') as CostumeId | null}
+          accessory={first('accessory') as AccessoryId | null}
+          treat={first('treat') as TreatId | null}
+          isCelebrating={isCelebrating}
+          colIndex={colIndex}
+        />
+      );
+    case 'portal':
+      return (
+        <LivePortalPortrait
+          portalGlow={first('portalGlow') as ColorId | null}
+          realm={first('realm') as RealmId | null}
+          rune={first('rune') as RuneId | null}
+          guardian={first('guardian') as GuardianId | null}
+          isCelebrating={isCelebrating}
+          colIndex={colIndex}
+        />
+      );
+    case 'profile':
+      return (
+        <LiveProfilePortrait
+          profilePerson={first('profilePerson') as ProfilePersonId | null}
+          work={first('work') as WorkId | null}
+          environment={first('environment') as EnvironmentId | null}
+          activity={first('activity') as ActivityId | null}
+          achievement={first('achievement') as AchievementId | null}
+          isCelebrating={isCelebrating}
+          colIndex={colIndex}
+        />
+      );
+    case 'museum':
+      return (
+        <LiveMuseumPortrait
+          galleryColor={first('galleryColor') as ColorId | null}
+          artifact={first('artifact') as ArtifactId | null}
+          era={first('era') as EraId | null}
+          displayCase={first('displayCase') as DisplayCaseId | null}
           isCelebrating={isCelebrating}
           colIndex={colIndex}
         />

@@ -43,6 +43,42 @@
   background-size: 180px 180px;
 }
 
+.places-wallpaper {
+  background-color: #EDF8F6;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='%23D5ECE8' opacity='0.82'%3E%3Cg transform='translate(36, 36)'%3E%3Cpolygon points='0,-16 18,14 -18,14'/%3E%3Cpolygon points='10,-8 24,14 -2,14'/%3E%3C/g%3E%3Cg transform='translate(132, 44) rotate(14)'%3E%3Ccircle cx='0' cy='0' r='13' fill='none' stroke='%23D5ECE8' stroke-width='4'/%3E%3Cpolygon points='0,-11 4,0 0,11 -4,0'/%3E%3C/g%3E%3Cg transform='translate(128, 134)'%3E%3Cpolygon points='0,-15 17,13 -17,13'/%3E%3C/g%3E%3Cg transform='translate(42, 136) rotate(-12)'%3E%3Ccircle cx='0' cy='0' r='11' fill='none' stroke='%23D5ECE8' stroke-width='3.5'/%3E%3Cpolygon points='0,-9 3.5,0 0,9 -3.5,0'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+.drawer-wallpaper {
+  background-color: #FAF5EC;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='%23EBE0CE' opacity='0.85'%3E%3Cg transform='translate(36, 34) rotate(-8)'%3E%3Crect x='-18' y='-11' width='36' height='22' rx='4'/%3E%3Crect x='-7' y='-2' width='14' height='4' rx='2' fill='%23FAF5EC'/%3E%3C/g%3E%3Cg transform='translate(132, 46) rotate(15)'%3E%3Ccircle cx='-6' cy='0' r='7' fill='none' stroke='%23EBE0CE' stroke-width='4'/%3E%3Crect x='1' y='-2.5' width='16' height='5' rx='2'/%3E%3C/g%3E%3Cg transform='translate(126, 136) rotate(6)'%3E%3Crect x='-16' y='-10' width='32' height='20' rx='4'/%3E%3Crect x='-6' y='-2' width='12' height='4' rx='2' fill='%23FAF5EC'/%3E%3C/g%3E%3Cg transform='translate(40, 136) rotate(-18)'%3E%3Crect x='-14' y='-3' width='28' height='6' rx='2'/%3E%3Cpolygon points='14,-3 21,0 14,3'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+.pet-wallpaper {
+  background-color: #FFF4F7;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='%23F7DCE4' opacity='0.85'%3E%3Cg transform='translate(36, 36) rotate(-14)'%3E%3Cellipse cx='0' cy='5' rx='10' ry='8'/%3E%3Ccircle cx='-10' cy='-5' r='4.2'/%3E%3Ccircle cx='-3.5' cy='-9' r='4.2'/%3E%3Ccircle cx='3.5' cy='-9' r='4.2'/%3E%3Ccircle cx='10' cy='-5' r='4.2'/%3E%3C/g%3E%3Cg transform='translate(132, 42) rotate(16)'%3E%3Cpolygon points='-12,8 -10,-6 -2,2 0,-8 2,2 10,-6 12,8'/%3E%3C/g%3E%3Cg transform='translate(126, 134) rotate(14)'%3E%3Cellipse cx='0' cy='5' rx='9' ry='7.5'/%3E%3Ccircle cx='-9' cy='-4' r='3.8'/%3E%3Ccircle cx='-3' cy='-8' r='3.8'/%3E%3Ccircle cx='3' cy='-8' r='3.8'/%3E%3Ccircle cx='9' cy='-4' r='3.8'/%3E%3C/g%3E%3Cg transform='translate(42, 136) rotate(-10)'%3E%3Cpolygon points='-11,7 -9,-5 -2,2 0,-7 2,2 9,-5 11,7'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+.portal-wallpaper {
+  background-color: #EEF2FD;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='none' stroke='%23D6DDF7' stroke-width='3.5' opacity='0.9'%3E%3Cg transform='translate(38, 38)'%3E%3Cellipse cx='0' cy='0' rx='12' ry='17'/%3E%3Cellipse cx='0' cy='0' rx='6' ry='10'/%3E%3C/g%3E%3Cg transform='translate(134, 44)'%3E%3Cpolygon points='0,-13 11,0 0,13 -11,0' fill='%23D6DDF7' stroke='none'/%3E%3C/g%3E%3Cg transform='translate(128, 134)'%3E%3Cellipse cx='0' cy='0' rx='11' ry='16'/%3E%3Cellipse cx='0' cy='0' rx='5.5' ry='9'/%3E%3C/g%3E%3Cg transform='translate(42, 138)'%3E%3Cpolygon points='0,-11 9,0 0,11 -9,0' fill='%23D6DDF7' stroke='none'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+.profile-wallpaper {
+  background-color: #F2F7F2;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='%23DBE9DC' opacity='0.85'%3E%3Cg transform='translate(36, 36) rotate(-8)'%3E%3Crect x='-15' y='-11' width='30' height='22' rx='4'/%3E%3Ccircle cx='-5' cy='-2' r='4.5' fill='%23F2F7F2'/%3E%3Crect x='3' y='-5' width='9' height='3' rx='1.5' fill='%23F2F7F2'/%3E%3Crect x='3' y='1' width='7' height='3' rx='1.5' fill='%23F2F7F2'/%3E%3C/g%3E%3Cg transform='translate(132, 42) rotate(12)'%3E%3Cpolygon points='0,-14 4,-4 14,-3 6,4 8,14 0,8 -8,14 -6,4 -14,-3 -4,-4'/%3E%3C/g%3E%3Cg transform='translate(128, 136) rotate(8)'%3E%3Crect x='-14' y='-10' width='28' height='20' rx='4'/%3E%3Ccircle cx='-4' cy='-2' r='4' fill='%23F2F7F2'/%3E%3C/g%3E%3Cg transform='translate(40, 136) rotate(-12)'%3E%3Cpolygon points='0,-12 3.5,-3.5 12,-2.5 5,3.5 7,12 0,7 -7,12 -5,3.5 -12,-2.5 -3.5,-3.5'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+.museum-wallpaper {
+  background-color: #F8F5EE;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='%23E9E0CE' opacity='0.85'%3E%3Cg transform='translate(36, 36)'%3E%3Cpolygon points='0,-16 18,-6 -18,-6'/%3E%3Crect x='-13' y='-4' width='5' height='16'/%3E%3Crect x='-2.5' y='-4' width='5' height='16'/%3E%3Crect x='8' y='-4' width='5' height='16'/%3E%3Crect x='-17' y='12' width='34' height='4' rx='1'/%3E%3C/g%3E%3Cg transform='translate(132, 42) rotate(14)'%3E%3Cpath d='M-8,12 C-12,2 -10,-10 0,-12 C10,-10 12,2 8,12 Z'/%3E%3C/g%3E%3Cg transform='translate(128, 134)'%3E%3Cpolygon points='0,-14 16,-5 -16,-5'/%3E%3Crect x='-11' y='-3' width='4.5' height='14'/%3E%3Crect x='-2.2' y='-3' width='4.5' height='14'/%3E%3Crect x='6.5' y='-3' width='4.5' height='14'/%3E%3Crect x='-15' y='11' width='30' height='3.5' rx='1'/%3E%3C/g%3E%3Cg transform='translate(42, 136) rotate(-14)'%3E%3Cpath d='M-7,11 C-11,2 -9,-9 0,-11 C9,-9 11,2 7,11 Z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
 /* Tactile micro-animations (compositor-only: transform & opacity) */
 @keyframes popIn {
   0% { transform: scale(0.55); opacity: 0; }
