@@ -955,7 +955,7 @@ export default function App() {
       className={`min-h-screen ${themeStyle.wallpaperClass} flex flex-col transition-colors duration-300`}
     >
       {/* Top Game HUD Bar */}
-      <header className="w-full max-w-[1260px] mx-auto px-3 sm:px-6 pt-3 sm:pt-4 pb-2 flex items-start justify-between gap-2">
+      <header className="w-full max-w-[1260px] mx-auto px-3 sm:px-6 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:pt-[calc(1rem+env(safe-area-inset-top))] pb-2 flex items-start justify-between gap-2">
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
@@ -964,7 +964,7 @@ export default function App() {
               setShowLevelModal(true);
             }}
             className="inline-flex items-center gap-1.5 h-10 px-3 sm:px-3.5 rounded-2xl bg-[#8E6443] hover:bg-[#7A5437] text-white font-display font-semibold text-[14px] border-2 border-[#231F20] shadow-[0_3px_0_#231F20] active:translate-y-0.5 transition-all whitespace-nowrap"
-            aria-label="Open 200-level map"
+            aria-label="Open level map"
           >
             <Map className="w-4 h-4" />
             <span className="hidden sm:inline">Levels</span>
@@ -1056,7 +1056,7 @@ export default function App() {
       </header>
 
       {/* Main Responsive Puzzle Workspace */}
-      <main className="flex-1 w-full max-w-[1260px] mx-auto px-3 sm:px-6 pt-2 pb-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+      <main className="flex-1 w-full max-w-[1260px] mx-auto px-3 sm:px-6 pt-2 pb-[calc(2rem+env(safe-area-inset-bottom))] grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
         <div className="lg:col-span-7 flex flex-col">
           <div className="flex items-center justify-between text-[12.5px] font-extrabold text-[#576F80] mb-1 px-1">
             <span>{level.subtitle}</span>

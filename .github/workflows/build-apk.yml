@@ -71,7 +71,8 @@ jobs:
               webDir: "dist",
               android: {
                 allowMixedContent: false,
-                backgroundColor: "#0D6E6E"
+                backgroundColor: "#0D6E6E",
+                adjustMarginsForEdgeToEdge: "force"
               }
             };
             const liveUrl = (process.env.LIVE_URL || "").trim();
@@ -89,9 +90,31 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Prevent notification bar overlap on Android 15+
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const stylesPath = "android/app/src/main/res/values/styles.xml";
+            if (fs.existsSync(stylesPath)) {
+              const v35Dir = "android/app/src/main/res/values-v35";
+              fs.mkdirSync(v35Dir, { recursive: true });
+              let styles = fs.readFileSync(stylesPath, "utf8");
+              styles = styles.replace(
+                /(<style\s+name="AppTheme[^"]*"[^>]*>)/g,
+                "$1\n        <item name=\"android:windowOptOutEdgeToEdgeEnforcement\">true</item>"
+              );
+              fs.writeFileSync(path.join(v35Dir, "styles.xml"), styles);
+            }
+          '
+
       - name: Copy app launcher icons into Android mipmap folders
         run: |
           if command -v convert >/dev/null 2>&1 && [ -f public/pwa-512x512.png ]; then
+            FG_SRC="public/pwa-maskable-512x512.png"
+            if [ ! -f "$FG_SRC" ]; then
+              FG_SRC="public/pwa-512x512.png"
+            fi
             declare -A SIZES=(
               [mipmap-mdpi]=48
               [mipmap-hdpi]=72
@@ -99,15 +122,27 @@ jobs:
               [mipmap-xxhdpi]=144
               [mipmap-xxxhdpi]=192
             )
+            declare -A FG_SIZES=(
+              [mipmap-mdpi]=108
+              [mipmap-hdpi]=162
+              [mipmap-xhdpi]=216
+              [mipmap-xxhdpi]=324
+              [mipmap-xxxhdpi]=432
+            )
             for dir in "${!SIZES[@]}"; do
               sz="${SIZES[$dir]}"
+              fgsz="${FG_SIZES[$dir]}"
               target="android/app/src/main/res/$dir"
               if [ -d "$target" ]; then
-                convert public/pwa-512x512.png -resize "${sz}x${sz}" "$target/ic_launcher.png"
-                convert public/pwa-512x512.png -resize "${sz}x${sz}" "$target/ic_launcher_round.png"
-                convert public/pwa-512x512.png -resize "${sz}x${sz}" "$target/ic_launcher_foreground.png"
+                convert public/pwa-512x512.png -resize "${sz}x${sz}!" "$target/ic_launcher.png"
+                convert public/pwa-512x512.png -resize "${sz}x${sz}!" "$target/ic_launcher_round.png"
+                convert "$FG_SRC" -resize "${fgsz}x${fgsz}!" "$target/ic_launcher_foreground.png"
               fi
             done
+            BG_XML="android/app/src/main/res/values/ic_launcher_background.xml"
+            if [ -f "$BG_XML" ]; then
+              sed -i 's/#[0-9A-Fa-f]\{6,8\}/#FFFFFF/g' "$BG_XML"
+            fi
           fi
 
       - name: Set incrementing versionCode for in-place updates

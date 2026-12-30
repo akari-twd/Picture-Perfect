@@ -63,10 +63,20 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   const resumeLevel = levels.find((l) => l.id === resumeLevelId) ?? levels[0];
 
   return (
-    <div className="min-h-screen sky-wallpaper flex flex-col items-center justify-center px-4 py-8">
+    <div className="min-h-screen sky-wallpaper flex flex-col items-center justify-center px-4 pt-[calc(2rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))]">
       <div className="w-full max-w-[820px] rounded-3xl bg-white/94 border-[3px] border-[#231F20] shadow-[0_8px_0_rgba(35,31,32,0.16)] p-6 sm:p-10 text-center">
+        {/* Official App Logo */}
+        <div className="flex flex-col items-center mb-4">
+          <img
+            src="/assets/aistudio/image_fbf08c34.png"
+            alt="Picture Perfect"
+            className="w-44 h-44 sm:w-52 sm:h-52 object-contain rounded-3xl drop-shadow-[0_6px_12px_rgba(35,31,32,0.16)] select-none"
+          />
+          <h1 className="sr-only">Picture Perfect</h1>
+        </div>
+
         {/* Multi-World Live Showcase */}
-        <div className="flex items-center justify-center gap-2.5 sm:gap-4 mb-6 flex-wrap">
+        <div className="flex items-center justify-center gap-2.5 sm:gap-4 mb-5 flex-wrap">
           <LiveRocketPortrait color="red" astronaut="maya" destination="rosalia" colIndex={0} />
           <LiveDrawerPortrait desk="oak" drawerItem="keys" deskGadget="lamp" noteColor="yellow" colIndex={1} />
           <LivePetPortrait petAnimal="dog" costume="pirate" accessory="scarf" treat="bone" colIndex={2} />
@@ -74,10 +84,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           <LiveProfilePortrait profilePerson="ava" work="artist" environment="coast" activity="painting" achievement="trophy" colIndex={4} />
         </div>
 
-        <h1 className="font-display font-bold text-[38px] sm:text-[50px] leading-[1.06] text-[#2B2524] tracking-tight text-balance">
-          Picture Perfect
-        </h1>
-        <p className="mt-2.5 text-[15px] sm:text-[17px] font-bold text-[#526878] max-w-[580px] mx-auto leading-relaxed">
+        <p className="mt-2 text-[15px] sm:text-[17px] font-bold text-[#526878] max-w-[580px] mx-auto leading-relaxed">
           500 visual logic puzzles across 10 worlds — Space Rockets, Architects, Places, Desk Drawers, Pet Costumes, Portals, Life Profiles &amp; more. Finish each level to unlock the next!
         </p>
 
@@ -270,7 +277,7 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#1B2630]/55 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-50 bg-[#1B2630]/55 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       onClick={onClose}
     >
       <div
@@ -420,7 +427,7 @@ interface HowToPlayModalProps {
 
 export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => (
   <div
-    className="fixed inset-0 z-50 bg-[#1B2630]/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+    className="fixed inset-0 z-50 bg-[#1B2630]/55 backdrop-blur-[2px] flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
     onClick={onClose}
   >
     <div
@@ -486,7 +493,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   onReplay,
   onOpenLevels,
 }) => (
-  <div className="fixed inset-0 z-50 bg-[#1B2630]/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+  <div className="fixed inset-0 z-50 bg-[#1B2630]/60 backdrop-blur-[2px] flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
     <div className="w-full max-w-[460px] rounded-3xl bg-white border-[3px] border-[#231F20] shadow-[0_10px_0_rgba(0,0,0,0.25)] p-6 sm:p-7 text-center animate-pop-in">
       <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#FEF3C7] border-2 border-[#231F20] shadow-[0_3px_0_#231F20] mb-3">
         <Sparkles className="w-7 h-7 text-[#D97706]" />
@@ -582,7 +589,7 @@ export const OutOfHeartsModal: React.FC<OutOfHeartsModalProps> = ({
 }) => {
   const canAfford = coins >= refillCost;
   return (
-    <div className="fixed inset-0 z-50 bg-[#1B2630]/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-[#1B2630]/60 backdrop-blur-[2px] flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
       <div className="w-full max-w-[420px] rounded-3xl bg-white border-[3px] border-[#231F20] shadow-[0_10px_0_rgba(0,0,0,0.25)] p-6 text-center animate-pop-in">
         <div className="flex items-center justify-center gap-1.5 mb-3">
           <HeartIcon filled={false} size={30} />
