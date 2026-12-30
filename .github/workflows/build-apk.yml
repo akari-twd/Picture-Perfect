@@ -56,10 +56,46 @@ jobs:
       - name: Build web assets
         env:
           VITE_BASE_PATH: /
+          VITE_APP_VERSION: ${{ env.VERSION_NAME }}.${{ env.VERSION_CODE }}
+          VITE_GITHUB_REPO: ${{ github.repository }}
         run: npm run build
 
-      - name: Install Capacitor Android tooling
-        run: npm install --no-save --legacy-peer-deps --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+      - name: Package OTA web bundle zip & manifest
+        env:
+          GITHUB_REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PYEOF'
+          import datetime
+          import json
+          import os
+          import zipfile
+
+          version = os.environ["VERSION_NAME"] + "." + os.environ["VERSION_CODE"]
+          repo = os.environ["GITHUB_REPO"]
+          dist_dir = "dist"
+          zip_name = "ota-bundle.zip"
+
+          with zipfile.ZipFile(zip_name, "w", zipfile.ZIP_DEFLATED) as zf:
+              for root, _, files in os.walk(dist_dir):
+                  for filename in files:
+                      full_path = os.path.join(root, filename)
+                      rel_path = os.path.relpath(full_path, dist_dir)
+                      zf.write(full_path, rel_path)
+
+          manifest = {
+              "version": version,
+              "buildTime": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+              "url": f"https://github.com/{repo}/releases/latest/download/{zip_name}",
+              "bundleUrl": f"https://github.com/{repo}/releases/latest/download/{zip_name}",
+              "apkUrl": f"https://github.com/{repo}/releases/latest/download/picture-perfect-v{version}.apk",
+              "notes": f"Picture Perfect OTA Update v{version}",
+          }
+          with open("ota-manifest.json", "w", encoding="utf-8") as mf:
+              json.dump(manifest, mf, indent=2)
+          PYEOF
+
+      - name: Install Capacitor Android & OTA Updater tooling
+        run: npm install --no-save --legacy-peer-deps --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capgo/capacitor-updater@7
 
       - name: Generate Capacitor configuration
         run: |
@@ -73,6 +109,11 @@ jobs:
                 allowMixedContent: false,
                 backgroundColor: "#0D6E6E",
                 adjustMarginsForEdgeToEdge: "force"
+              },
+              plugins: {
+                CapacitorUpdater: {
+                  autoUpdate: false
+                }
               }
             };
             const liveUrl = (process.env.LIVE_URL || "").trim();
@@ -214,13 +255,16 @@ jobs:
           path: ${{ env.FINAL_APK }}
           retention-days: 30
 
-      - name: Publish GitHub Release with APK asset
+      - name: Publish GitHub Release with APK & OTA bundle assets
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('v{0}.{1}', env.VERSION_NAME, env.VERSION_CODE) }}
           name: Picture Perfect v${{ env.VERSION_NAME }}.${{ env.VERSION_CODE }}
           target_commitish: ${{ github.sha }}
-          files: ${{ env.FINAL_APK }}
+          files: |
+            ${{ env.FINAL_APK }}
+            ota-bundle.zip
+            ota-manifest.json
           fail_on_unmatched_files: true
           generate_release_notes: true
           make_latest: true
@@ -228,14 +272,15 @@ jobs:
       - name: Write build summary
         run: |
           {
-            echo "## Picture Perfect Android APK Ready"
+            echo "## Picture Perfect Android APK & OTA Bundle Ready"
             echo "- **APK File:** \`${FINAL_APK}\`"
+            echo "- **OTA Bundle:** \`ota-bundle.zip\` + \`ota-manifest.json\` (automatically downloaded in-app via Settings → OTA Updates)"
             echo "- **Download:** Open **Releases → Assets** in this repository or download from the **Artifacts** section below."
             echo "- **Package ID:** \`${APP_ID}\`"
             echo "- **Version Code:** \`${VERSION_CODE}\`"
             if [ -n "$LIVE_URL" ]; then
-              echo "- **Update Mode:** Live OTA Updates (\`${LIVE_URL}\`)"
+              echo "- **Update Mode:** Live URL + In-App OTA (\`${LIVE_URL}\`)"
             else
-              echo "- **Update Mode:** Bundled Offline Assets (in-place APK upgrade with persistent signing key & incrementing \`versionCode\`)"
+              echo "- **Update Mode:** Native In-App OTA Updates via GitHub Releases (\`@capgo/capacitor-updater\`) + Offline Bundled Assets"
             fi
           } >> "$GITHUB_STEP_SUMMARY"

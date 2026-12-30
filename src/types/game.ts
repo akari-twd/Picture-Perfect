@@ -272,7 +272,8 @@ export type GameState =
   | 'TITLE_MENU'
   | 'PLAYING'
   | 'LEVEL_COMPLETE'
-  | 'OUT_OF_HEARTS';
+  | 'OUT_OF_HEARTS'
+  | 'STORY_MODE';
 
 export type ClueToken =
   | { type: 'text'; value: string }

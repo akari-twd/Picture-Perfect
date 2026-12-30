@@ -161,11 +161,14 @@ export const ChoiceDock: React.FC<ChoiceDockProps> = ({
     }
   });
 
-  const totalSlotsForRow = (level.solution[row] ?? []).reduce(
-    (sum, s) => sum + getSolutionValues(s).length,
-    0
-  );
-  const hasDuplicatesInRow = options.length < totalSlotsForRow;
+  const hasUnplacedUnlockedPartner = (opt: CellValue): boolean =>
+    level.columnNames.some((_, cIdx) => {
+      const ck = makeCellKey(row, cIdx);
+      if (getLockRemaining(ck) > 0) return false;
+      const cellVals = getSolutionValues(level.solution[row]?.[cIdx]);
+      const placed = revealedItems[ck] ?? [];
+      return cellVals.includes(opt) && !placed.includes(opt);
+    });
 
   const style: React.CSSProperties = pos
     ? {
@@ -476,30 +479,37 @@ export const ChoiceDock: React.FC<ChoiceDockProps> = ({
       >
         {options.map((opt, idx) => {
           const isAlreadyInThisCell = placedInCell.includes(opt);
-          const isEliminated = !isAlreadyInThisCell && eliminatedList.includes(opt);
           const placedCount = placedCounts.get(opt) ?? 0;
-          const isAlreadyUsedUnique = !hasDuplicatesInRow && placedCount > 0 && !isAlreadyInThisCell;
+          const isAlreadyChosen =
+            isAlreadyInThisCell || (placedCount > 0 && !hasUnplacedUnlockedPartner(opt));
+          const isEliminated = !isAlreadyChosen && eliminatedList.includes(opt);
+          const isDisabled = isAlreadyChosen || (!notesMode && isEliminated);
           const label = getUnifiedItemMeta(row, opt).name;
 
           return (
             <button
               key={opt}
               type="button"
-              disabled={isAlreadyInThisCell}
-              onClick={() => onPickOption(opt)}
+              disabled={isDisabled}
+              aria-disabled={isDisabled}
+              onClick={() => {
+                if (!isDisabled) onPickOption(opt);
+              }}
               onContextMenu={(e) => {
                 e.preventDefault();
-                if (!notesMode && !isAlreadyInThisCell) onToggleNotesMode();
+                if (!notesMode && !isAlreadyChosen) onToggleNotesMode();
               }}
               className={`group relative flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl border-2 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D6E6E] ${
                 isAlreadyInThisCell
-                  ? 'bg-[#DCFCE7] border-[#4BB543] cursor-default'
+                  ? 'bg-[#DCFCE7] border-[#4BB543] opacity-75 cursor-not-allowed'
+                  : isAlreadyChosen
+                  ? 'bg-[#EEF2F6] border-[#CBD5E1] opacity-45 grayscale-[35%] cursor-not-allowed'
                   : isEliminated
-                  ? 'bg-[#F8FAFC] border-[#CBD5E1] opacity-45 hover:opacity-75 active:scale-95'
+                  ? notesMode
+                    ? 'bg-[#F8FAFC] border-[#CBD5E1] opacity-55 hover:opacity-85 active:scale-95'
+                    : 'bg-[#F8FAFC] border-[#CBD5E1] opacity-40 cursor-not-allowed'
                   : notesMode
                   ? 'bg-[#FFFBEB] border-[#D97706]/55 hover:border-[#B45309] hover:bg-[#FEF3C7] active:scale-95'
-                  : isAlreadyUsedUnique
-                  ? 'bg-[#F8FAFC] border-[#CBD5E1] opacity-65 hover:opacity-100 hover:border-[#0D6E6E] active:scale-95'
                   : 'bg-[#F4FAF8] border-[#B6D2CC] hover:border-[#0D6E6E] hover:bg-[#E6F7F4] shadow-[0_2px_0_rgba(13,110,110,0.16)] active:scale-95'
               }`}
             >
@@ -516,6 +526,13 @@ export const ChoiceDock: React.FC<ChoiceDockProps> = ({
                   className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-[#4BB543] text-white flex items-center justify-center"
                 >
                   <Check className="w-2.5 h-2.5 stroke-[3.5]" />
+                </span>
+              ) : isAlreadyChosen ? (
+                <span
+                  title="Already chosen"
+                  className="absolute top-0.5 right-0.5 text-[9.5px] font-extrabold text-[#475569] bg-[#E2E8F0] px-1 rounded tabular-nums"
+                >
+                  {placedCount > 1 ? `${placedCount}×` : '✓'}
                 </span>
               ) : placedCount > 0 ? (
                 <span
@@ -559,7 +576,7 @@ export const ChoiceDock: React.FC<ChoiceDockProps> = ({
                 className={`text-[10.5px] sm:text-[11px] font-extrabold leading-none text-center truncate max-w-full ${
                   isAlreadyInThisCell
                     ? 'text-[#15803D]'
-                    : isEliminated
+                    : isAlreadyChosen || isEliminated
                     ? 'line-through text-[#94A3B8]'
                     : 'text-[#2B2524]'
                 }`}

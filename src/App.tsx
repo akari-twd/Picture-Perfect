@@ -9,6 +9,7 @@ import {
   LevelSaveState,
   PlayerProgress,
   PuzzleLevel,
+  ScenarioTheme,
   calculateStars,
   getRecordStars,
   getSolutionValues,
@@ -16,16 +17,25 @@ import {
   makeCellKey,
   parseCellKey,
 } from './types/game';
+import {
+  STORY_CHAPTERS,
+  StoryProgress,
+  loadStoryProgress,
+  saveStoryProgress,
+} from './data/storyData';
 import { sound } from './utils/sound';
 import { MusicTrackId, music } from './utils/music';
+import { OtaState, otaUpdater } from './utils/otaUpdater';
 import { CoinIcon, HeartIcon } from './components/GameIcons';
 import { ROW_LABELS, THEME_STYLE, getUnifiedItemMeta } from './components/ScenarioIcons';
 import { RocketGrid } from './components/RocketGrid';
 import { ChoiceDock } from './components/ChoiceDock';
 import { ClueBoard } from './components/ClueBoard';
+import { StoryMode } from './components/StoryMode';
 import {
   HowToPlayModal,
   LevelSelectModal,
+  OtaUpdateBanner,
   OutOfHeartsModal,
   SettingsModal,
   StarIcon,
@@ -211,8 +221,27 @@ export default function App() {
   const [showHowToPlay, setShowHowToPlay] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [previewTrackId, setPreviewTrackId] = useState<MusicTrackId | null>(null);
+  const [storyProgress, setStoryProgress] = useState<StoryProgress>(() => loadStoryProgress());
+  const [storyMusicTheme, setStoryMusicTheme] = useState<ScenarioTheme>('drawer');
+  const [otaState, setOtaState] = useState<OtaState>(() => otaUpdater.getState());
+  const [otaBannerDismissed, setOtaBannerDismissed] = useState(false);
 
   const timersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    const unsub = otaUpdater.subscribe((next) => {
+      setOtaState(next);
+      if (next.status === 'available') {
+        setOtaBannerDismissed(false);
+      }
+    });
+    void otaUpdater.init();
+    return unsub;
+  }, []);
+
+  useEffect(() => {
+    saveStoryProgress(storyProgress);
+  }, [storyProgress]);
 
   const scheduleTimeout = useCallback((fn: () => void, ms: number) => {
     const id = window.setTimeout(fn, ms);
@@ -228,7 +257,12 @@ export default function App() {
 
   const musicEnabled = progress.musicEnabled ?? true;
   const musicVolume = progress.musicVolume ?? 0.55;
-  const autoTrackId: MusicTrackId = gameState === 'TITLE_MENU' ? 'menu' : level.theme;
+  const autoTrackId: MusicTrackId =
+    gameState === 'TITLE_MENU'
+      ? 'menu'
+      : gameState === 'STORY_MODE'
+      ? storyMusicTheme
+      : level.theme;
 
   useEffect(() => {
     sound.enabled = progress.soundEnabled;
@@ -626,6 +660,21 @@ export default function App() {
 
       const { row, col } = parseCellKey(selectedCell);
 
+      // Lock out items already chosen in this row (unless an unlocked matching partner still needs it)
+      const isPlacedInRow = level.columnNames.some((_, cIdx) =>
+        (levelState.revealedItems[makeCellKey(row, cIdx)] ?? []).includes(value)
+      );
+      if (isPlacedInRow) {
+        const hasUnplacedUnlockedPartner = level.columnNames.some((_, cIdx) => {
+          const ck = makeCellKey(row, cIdx);
+          if (getLockRemaining(ck) > 0) return false;
+          const cellVals = getSolutionValues(level.solution[row]?.[cIdx]);
+          const placed = levelState.revealedItems[ck] ?? [];
+          return cellVals.includes(value) && !placed.includes(value);
+        });
+        if (!hasUnplacedUnlockedPartner) return;
+      }
+
       if (notesMode) {
         sound.eliminate();
         setLevelState((prev) => {
@@ -643,6 +692,9 @@ export default function App() {
         });
         return;
       }
+
+      // In Place mode, also prevent clicking an item already crossed out on this cell
+      if ((levelState.eliminated[selectedCell] ?? []).includes(value)) return;
 
       const solVals = getSolutionValues(level.solution[row]?.[col]);
       if (solVals.includes(value)) {
@@ -681,6 +733,7 @@ export default function App() {
       gameState,
       getLockRemaining,
       level,
+      levelState.eliminated,
       levelState.hearts,
       levelState.revealedItems,
       notesMode,
@@ -1039,6 +1092,36 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [gameState, handlePickOption, level, selectedCell, showHowToPlay, showLevelModal, showSettings]);
 
+  const storyBadge =
+    storyProgress.unlockedEndings.length > 0
+      ? `${storyProgress.unlockedEndings.length}/3 Endings`
+      : storyProgress.highestChapter > 1
+      ? `Ch. ${storyProgress.highestChapter}/${STORY_CHAPTERS.length}`
+      : '6 Chapters';
+
+  const handleCheckOta = () => {
+    sound.tap();
+    void otaUpdater.checkForUpdates(false);
+  };
+
+  const handleInstallOta = () => {
+    sound.tap();
+    void otaUpdater.applyUpdate();
+  };
+
+  const handleSaveOtaSource = (source: string) => {
+    sound.tap();
+    otaUpdater.setCustomSource(source);
+  };
+
+  const otaBannerElement = !otaBannerDismissed && (
+    <OtaUpdateBanner
+      otaState={otaState}
+      onInstall={handleInstallOta}
+      onDismiss={() => setOtaBannerDismissed(true)}
+    />
+  );
+
   if (gameState === 'TITLE_MENU') {
     return (
       <>
@@ -1046,6 +1129,11 @@ export default function App() {
           levels={PUZZLE_LEVELS}
           progress={progress}
           onStartLevel={(id) => startLevel(id)}
+          onOpenStory={() => {
+            sound.tap();
+            setGameState('STORY_MODE');
+          }}
+          storyBadge={storyBadge}
           onOpenLevels={() => {
             sound.tap();
             setShowLevelModal(true);
@@ -1090,10 +1178,70 @@ export default function App() {
               setPreviewTrackId(id);
             }}
             onOpenHowToPlay={() => setShowHowToPlay(true)}
+            otaState={otaState}
+            onCheckOtaUpdate={handleCheckOta}
+            onInstallOtaUpdate={handleInstallOta}
+            onSaveOtaSource={handleSaveOtaSource}
             onClose={() => setShowSettings(false)}
           />
         )}
         {showHowToPlay && <HowToPlayModal onClose={() => setShowHowToPlay(false)} />}
+        {otaBannerElement}
+      </>
+    );
+  }
+
+  if (gameState === 'STORY_MODE') {
+    return (
+      <>
+        <StoryMode
+          storyProgress={storyProgress}
+          onUpdateStoryProgress={setStoryProgress}
+          onChangeChapterMusic={setStoryMusicTheme}
+          musicEnabled={musicEnabled}
+          onToggleMusic={() => {
+            sound.tap();
+            setProgress((prev) => ({ ...prev, musicEnabled: !(prev.musicEnabled ?? true) }));
+          }}
+          onOpenSettings={() => {
+            sound.tap();
+            setShowSettings(true);
+          }}
+          onGoHome={handleGoHome}
+          onPlayMainLevels={() => startLevel(frontierLevelId)}
+        />
+        {showSettings && (
+          <SettingsModal
+            soundEnabled={progress.soundEnabled}
+            musicEnabled={musicEnabled}
+            musicVolume={musicVolume}
+            activeTrackId={autoTrackId}
+            previewTrackId={previewTrackId}
+            onToggleSound={() => {
+              setProgress((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }));
+            }}
+            onToggleMusic={() => {
+              sound.tap();
+              setProgress((prev) => ({ ...prev, musicEnabled: !(prev.musicEnabled ?? true) }));
+            }}
+            onChangeMusicVolume={(vol) => {
+              setProgress((prev) => ({ ...prev, musicVolume: vol }));
+            }}
+            onSelectPreviewTrack={(id) => {
+              sound.tap();
+              setPreviewTrackId(id);
+            }}
+            onOpenHowToPlay={() => setShowHowToPlay(true)}
+            onGoHome={handleGoHome}
+            otaState={otaState}
+            onCheckOtaUpdate={handleCheckOta}
+            onInstallOtaUpdate={handleInstallOta}
+            onSaveOtaSource={handleSaveOtaSource}
+            onClose={() => setShowSettings(false)}
+          />
+        )}
+        {showHowToPlay && <HowToPlayModal onClose={() => setShowHowToPlay(false)} />}
+        {otaBannerElement}
       </>
     );
   }
@@ -1347,12 +1495,16 @@ export default function App() {
             sound.tap();
             setPreviewTrackId(id);
           }}
-          onOpenHowToPlay={() => setShowHowToPlay(true)}
-          onRestartLevel={() => startLevel(level.id, true)}
-          onGoHome={handleGoHome}
-          onClose={() => setShowSettings(false)}
-        />
-      )}
+            onOpenHowToPlay={() => setShowHowToPlay(true)}
+            onRestartLevel={() => startLevel(level.id, true)}
+            onGoHome={handleGoHome}
+            otaState={otaState}
+            onCheckOtaUpdate={handleCheckOta}
+            onInstallOtaUpdate={handleInstallOta}
+            onSaveOtaSource={handleSaveOtaSource}
+            onClose={() => setShowSettings(false)}
+          />
+        )}
 
       {showHowToPlay && <HowToPlayModal onClose={() => setShowHowToPlay(false)} />}
 
@@ -1391,6 +1543,8 @@ export default function App() {
           onGoHome={handleGoHome}
         />
       )}
+
+      {otaBannerElement}
     </div>
   );
 }
