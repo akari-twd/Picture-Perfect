@@ -1,0 +1,70 @@
+export type CandyColor = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple';
+
+export type CandySpecial = 'none' | 'striped-h' | 'striped-v' | 'wrapped' | 'color-bomb';
+
+export interface CandyTile {
+  id: number;
+  color: CandyColor;
+  special: CandySpecial;
+  /** Number of rows this tile dropped during the latest gravity step (for smooth drop animation) */
+  dropRows?: number;
+  /** True right after being created as a special candy */
+  justCreated?: boolean;
+}
+
+export interface GridPos {
+  row: number;
+  col: number;
+}
+
+export type CandyGoal =
+  | { type: 'score'; target: number }
+  | { type: 'frosting'; target: number }
+  | { type: 'collect'; color: CandyColor; target: number };
+
+export interface CandyLevelConfig {
+  id: number;
+  title: string;
+  subtitle: string;
+  rows: number;
+  cols: number;
+  colors: CandyColor[];
+  moves: number;
+  goals: CandyGoal[];
+  starThresholds: [number, number, number];
+  rewardCoins: number;
+  /** Blocked hole coordinates ("row,col") that hold no candy */
+  blocked: string[];
+  /** Frosting layer map ("row,col" -> 1 or 2 layers) */
+  frosting: Record<string, number>;
+}
+
+export interface CandyLevelRecord {
+  bestScore: number;
+  bestStars: number;
+}
+
+export interface CandyProgress {
+  completedLevels: Record<number, CandyLevelRecord>;
+  currentLevelId: number;
+  hammers: number;
+  shuffles: number;
+  colorBombs: number;
+}
+
+export type CandyBoosterType = 'hammer' | 'shuffle' | 'colorBomb';
+
+export interface FloatingScore {
+  id: number;
+  row: number;
+  col: number;
+  text: string;
+  accent?: string;
+}
+
+export interface LineBeam {
+  id: number;
+  orientation: 'h' | 'v';
+  index: number;
+  color: CandyColor;
+}

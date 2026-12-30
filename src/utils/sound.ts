@@ -97,6 +97,29 @@ class SoundEngine {
       this.playTone(n, durs[i], i % 2 === 0 ? 'triangle' : 'sine', 0.14, times[i]);
     });
   }
+
+  public candySwap() {
+    this.playTone(360, 0.07, 'sine', 0.08, 0, 520);
+  }
+
+  public candyPop(combo = 1) {
+    const scale = [523.25, 587.33, 659.25, 783.99, 880, 987.77, 1046.5, 1174.66];
+    const base = scale[Math.min(scale.length - 1, Math.max(0, combo - 1))];
+    this.playTone(base, 0.11, 'sine', 0.13, 0, base * 1.18);
+    this.playTone(base * 1.25, 0.12, 'triangle', 0.1, 0.045, base * 1.5);
+  }
+
+  public candySpecial() {
+    this.playTone(440, 0.12, 'triangle', 0.14, 0, 880);
+    this.playTone(659.25, 0.16, 'sine', 0.14, 0.06, 1318.5);
+    this.playTone(1046.5, 0.22, 'triangle', 0.12, 0.12, 1567.98);
+  }
+
+  public candyShuffle() {
+    this.playTone(392, 0.07, 'triangle', 0.1, 0, 523.25);
+    this.playTone(523.25, 0.07, 'triangle', 0.1, 0.07, 659.25);
+    this.playTone(659.25, 0.1, 'sine', 0.1, 0.14, 783.99);
+  }
 }
 
 export const sound = new SoundEngine();

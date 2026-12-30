@@ -32,6 +32,14 @@ import { RocketGrid } from './components/RocketGrid';
 import { ChoiceDock } from './components/ChoiceDock';
 import { ClueBoard } from './components/ClueBoard';
 import { StoryMode } from './components/StoryMode';
+import { CandyPopGame } from './games/candy-pop/CandyPopGame';
+import { CandyProgress } from './games/candy-pop/types';
+import {
+  TOTAL_CANDY_LEVELS,
+  getHighestUnlockedCandyLevel,
+  loadCandyProgress,
+  saveCandyProgress,
+} from './games/candy-pop/levels';
 import {
   HowToPlayModal,
   LevelSelectModal,
@@ -223,6 +231,7 @@ export default function App() {
   const [previewTrackId, setPreviewTrackId] = useState<MusicTrackId | null>(null);
   const [storyProgress, setStoryProgress] = useState<StoryProgress>(() => loadStoryProgress());
   const [storyMusicTheme, setStoryMusicTheme] = useState<ScenarioTheme>('drawer');
+  const [candyProgress, setCandyProgress] = useState<CandyProgress>(() => loadCandyProgress());
 
   const timersRef = useRef<number[]>([]);
 
@@ -249,6 +258,10 @@ export default function App() {
     saveStoryProgress(storyProgress);
   }, [storyProgress]);
 
+  useEffect(() => {
+    saveCandyProgress(candyProgress);
+  }, [candyProgress]);
+
   const scheduleTimeout = useCallback((fn: () => void, ms: number) => {
     const id = window.setTimeout(fn, ms);
     timersRef.current.push(id);
@@ -268,6 +281,8 @@ export default function App() {
       ? 'menu'
       : gameState === 'STORY_MODE'
       ? storyMusicTheme
+      : gameState === 'CANDY_POP'
+      ? 'cake'
       : level.theme;
 
   useEffect(() => {
@@ -1122,6 +1137,11 @@ export default function App() {
       ? `Ch. ${storyProgress.highestChapter}/${STORY_CHAPTERS.length}`
       : '6 Chapters';
 
+  const candyFrontier = getHighestUnlockedCandyLevel(candyProgress.completedLevels);
+  const candyClearedCount = Object.keys(candyProgress.completedLevels).length;
+  const candyBadge =
+    candyClearedCount > 0 ? `Lvl ${candyFrontier}/${TOTAL_CANDY_LEVELS}` : 'Match-3';
+
   if (gameState === 'TITLE_MENU') {
     return (
       <>
@@ -1134,6 +1154,11 @@ export default function App() {
             setGameState('STORY_MODE');
           }}
           storyBadge={storyBadge}
+          onOpenCandyPop={() => {
+            sound.tap();
+            setGameState('CANDY_POP');
+          }}
+          candyBadge={candyBadge}
           onOpenLevels={() => {
             sound.tap();
             setShowLevelModal(true);
@@ -1178,6 +1203,63 @@ export default function App() {
               setPreviewTrackId(id);
             }}
             onOpenHowToPlay={() => setShowHowToPlay(true)}
+            onClose={() => setShowSettings(false)}
+          />
+        )}
+        {showHowToPlay && <HowToPlayModal onClose={() => setShowHowToPlay(false)} />}
+      </>
+    );
+  }
+
+  if (gameState === 'CANDY_POP') {
+    return (
+      <>
+        <CandyPopGame
+          candyProgress={candyProgress}
+          onUpdateCandyProgress={setCandyProgress}
+          coins={progress.coins}
+          onAddCoins={(amount) =>
+            setProgress((prev) => ({ ...prev, coins: prev.coins + amount }))
+          }
+          onSpendCoins={(amount) => {
+            if (progress.coins < amount) return false;
+            setProgress((prev) => ({ ...prev, coins: Math.max(0, prev.coins - amount) }));
+            return true;
+          }}
+          musicEnabled={musicEnabled}
+          onToggleMusic={() => {
+            sound.tap();
+            setProgress((prev) => ({ ...prev, musicEnabled: !(prev.musicEnabled ?? true) }));
+          }}
+          onOpenSettings={() => {
+            sound.tap();
+            setShowSettings(true);
+          }}
+          onGoHome={handleGoHome}
+        />
+        {showSettings && (
+          <SettingsModal
+            soundEnabled={progress.soundEnabled}
+            musicEnabled={musicEnabled}
+            musicVolume={musicVolume}
+            activeTrackId={autoTrackId}
+            previewTrackId={previewTrackId}
+            onToggleSound={() => {
+              setProgress((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }));
+            }}
+            onToggleMusic={() => {
+              sound.tap();
+              setProgress((prev) => ({ ...prev, musicEnabled: !(prev.musicEnabled ?? true) }));
+            }}
+            onChangeMusicVolume={(vol) => {
+              setProgress((prev) => ({ ...prev, musicVolume: vol }));
+            }}
+            onSelectPreviewTrack={(id) => {
+              sound.tap();
+              setPreviewTrackId(id);
+            }}
+            onOpenHowToPlay={() => setShowHowToPlay(true)}
+            onGoHome={handleGoHome}
             onClose={() => setShowSettings(false)}
           />
         )}

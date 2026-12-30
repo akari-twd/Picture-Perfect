@@ -27,6 +27,7 @@ import {
 } from '../types/game';
 import { CoinIcon, HeartIcon, PadlockIcon } from './GameIcons';
 import { ALL_MUSIC_TRACKS, MusicTrackId, getMusicTrackMeta } from '../utils/music';
+import { CandySprite } from '../games/candy-pop/CandyArt';
 
 export function isLevelUnlocked(
   levelId: number,
@@ -88,6 +89,8 @@ interface TitleScreenProps {
   onStartLevel: (levelId: number) => void;
   onOpenStory: () => void;
   storyBadge?: string;
+  onOpenCandyPop: () => void;
+  candyBadge?: string;
   onOpenLevels: () => void;
   onOpenHowToPlay: () => void;
   onOpenSettings: () => void;
@@ -99,6 +102,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onStartLevel,
   onOpenStory,
   storyBadge,
+  onOpenCandyPop,
+  candyBadge,
   onOpenLevels,
   onOpenHowToPlay,
   onOpenSettings,
@@ -121,7 +126,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
   return (
     <div className="min-h-[100dvh] sky-wallpaper flex flex-col items-center justify-center px-3.5 sm:px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-      <div className="relative w-full max-w-[780px] rounded-3xl bg-white/95 border-[3px] border-[#231F20] shadow-[0_8px_0_rgba(35,31,32,0.16)] px-5 py-7 sm:p-10 text-center">
+      <div className="relative w-full max-w-[820px] rounded-3xl bg-white/95 border-[3px] border-[#231F20] shadow-[0_8px_0_rgba(35,31,32,0.16)] px-5 py-7 sm:p-10 text-center">
         {/* Top-Right Settings Gear Button */}
         <button
           type="button"
@@ -138,17 +143,18 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           <img
             src="/assets/aistudio/image_fbf08c34.png"
             alt="Picture Perfect"
+            referrerPolicy="no-referrer"
             className="w-40 h-40 sm:w-52 sm:h-52 object-contain rounded-3xl drop-shadow-[0_6px_12px_rgba(35,31,32,0.16)] select-none"
           />
           <h1 className="sr-only">Picture Perfect</h1>
         </div>
 
-        {/* Primary Play & Illustrated Story Mode Actions */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+        {/* Primary Play, Story Mode & Candy Pop Match-3 Actions */}
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-center justify-center gap-3">
           <button
             type="button"
             onClick={() => onStartLevel(resumeLevel.id)}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-2xl bg-[#D94A4A] hover:bg-[#C63B3B] text-white font-display font-bold text-[18px] border-[3px] border-[#231F20] shadow-[0_4px_0_#231F20] active:translate-y-0.5 active:shadow-[0_2px_0_#231F20] transition-all whitespace-nowrap"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-2xl bg-[#D94A4A] hover:bg-[#C63B3B] text-white font-display font-bold text-[18px] border-[3px] border-[#231F20] shadow-[0_4px_0_#231F20] active:translate-y-0.5 active:shadow-[0_2px_0_#231F20] transition-all whitespace-nowrap"
           >
             <Play className="w-5 h-5 fill-white" />
             {completedCount > 0 ? `Continue Level ${resumeLevel.id}` : 'Start Level 1'}
@@ -157,13 +163,29 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           <button
             type="button"
             onClick={onOpenStory}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-2xl bg-[#0D6E6E] hover:bg-[#095959] text-white font-display font-bold text-[18px] border-[3px] border-[#231F20] shadow-[0_4px_0_#231F20] active:translate-y-0.5 active:shadow-[0_2px_0_#231F20] transition-all whitespace-nowrap"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-[#0D6E6E] hover:bg-[#095959] text-white font-display font-bold text-[18px] border-[3px] border-[#231F20] shadow-[0_4px_0_#231F20] active:translate-y-0.5 active:shadow-[0_2px_0_#231F20] transition-all whitespace-nowrap"
           >
             <BookOpen className="w-5 h-5 shrink-0" />
             <span>Story Mode</span>
             {storyBadge && (
               <span className="ml-0.5 px-2 py-0.5 rounded-lg bg-white/20 text-[12px] font-extrabold text-[#FEF9C3]">
                 {storyBadge}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenCandyPop}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-[#E11D48] hover:bg-[#BE123C] text-white font-display font-bold text-[18px] border-[3px] border-[#231F20] shadow-[0_4px_0_#231F20] active:translate-y-0.5 active:shadow-[0_2px_0_#231F20] transition-all whitespace-nowrap"
+          >
+            <span className="w-6 h-6 shrink-0 -ml-0.5">
+              <CandySprite color="yellow" />
+            </span>
+            <span>Candy Pop</span>
+            {candyBadge && (
+              <span className="ml-0.5 px-2 py-0.5 rounded-lg bg-white/20 text-[12px] font-extrabold text-[#FEF9C3]">
+                {candyBadge}
               </span>
             )}
           </button>

@@ -379,3 +379,71 @@
     animation: none;
   }
 }
+
+/* ============================================================
+   Candy Pop (Match-3) Wallpaper & Tactile Animations
+   ============================================================ */
+.candy-wallpaper {
+  background-color: #FFF3F8;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='%23F7D4E4' opacity='0.78'%3E%3Cg transform='translate(34, 34) rotate(-18)'%3E%3Ccircle cx='0' cy='0' r='11'/%3E%3Cpolygon points='-19,-8 -10,0 -19,8'/%3E%3Cpolygon points='19,-8 10,0 19,8'/%3E%3C/g%3E%3Cg transform='translate(132, 42) rotate(14)'%3E%3Cpath d='M0-13 L3.6-4 L13-2.5 L6 4 L7.8 13 L0 8.5 L-7.8 13 L-6 4 L-13-2.5 L-3.6-4 Z'/%3E%3C/g%3E%3Cg transform='translate(126, 134) rotate(22)'%3E%3Ccircle cx='0' cy='0' r='10'/%3E%3Cpolygon points='-18,-7 -9,0 -18,7'/%3E%3Cpolygon points='18,-7 9,0 18,7'/%3E%3C/g%3E%3Cg transform='translate(40, 136) rotate(-14)'%3E%3Cpath d='M0 11 C-3 9 -13 2 -13-5 C-13-10 -9-13 -4.5-13 C-2-13 -0.5-11.5 0-9.5 C0.5-11.5 2-13 4.5-13 C9-13 13-10 13-5 C13 2 3 9 0 11 Z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+@keyframes candyDrop {
+  0% { transform: translateY(var(--candy-drop-y, -48px)) scale(0.94); opacity: 0.78; }
+  75% { transform: translateY(3px) scale(1.04, 0.96); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+@keyframes candyPopBurst {
+  0% { transform: scale(1); opacity: 1; }
+  45% { transform: scale(1.24); opacity: 0.9; }
+  100% { transform: scale(0.15); opacity: 0; }
+}
+
+@keyframes candyFloatUp {
+  0% { transform: translate(-50%, 0) scale(0.8); opacity: 0; }
+  20% { transform: translate(-50%, -10px) scale(1.1); opacity: 1; }
+  100% { transform: translate(-50%, -44px) scale(0.95); opacity: 0; }
+}
+
+@keyframes candyHintBounce {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+
+@keyframes candyBeamFlash {
+  0% { opacity: 0.95; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.05); }
+  100% { opacity: 0; transform: scale(1.08); }
+}
+
+.animate-candy-drop {
+  animation: candyDrop 230ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-candy-pop {
+  animation: candyPopBurst 220ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
+}
+
+.animate-candy-float {
+  animation: candyFloatUp 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-candy-hint {
+  animation: candyHintBounce 900ms ease-in-out infinite;
+}
+
+.animate-candy-beam {
+  animation: candyBeamFlash 280ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-candy-drop,
+  .animate-candy-pop,
+  .animate-candy-float,
+  .animate-candy-hint,
+  .animate-candy-beam {
+    animation: none;
+  }
+}
