@@ -17,6 +17,7 @@ import {
   CandyColor,
   CandyLevelConfig,
   CandyProgress,
+  CandySpecial,
   FishFlight,
   FloatingScore,
   GridPos,
@@ -102,6 +103,116 @@ function computeStars(score: number, thresholds: [number, number, number]): numb
   return 1; // Always award at least 1 star for completing all level goals
 }
 
+interface CandyCellProps {
+  row: number;
+  col: number;
+  tileId: number | null;
+  color: CandyColor | null;
+  special: CandySpecial;
+  dropRows: number;
+  justCreated: boolean;
+  frostLayers: number;
+  isSelected: boolean;
+  isWrong: boolean;
+  isClearing: boolean;
+  isHinted: boolean;
+  hammerArmed: boolean;
+  onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => void;
+  onPointerMove: (e: React.PointerEvent<HTMLButtonElement>) => void;
+  onPointerUp: () => void;
+  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+}
+
+const CandyCell: React.FC<CandyCellProps> = React.memo(
+  ({
+    row,
+    col,
+    tileId,
+    color,
+    special,
+    dropRows,
+    justCreated,
+    frostLayers,
+    isSelected,
+    isWrong,
+    isClearing,
+    isHinted,
+    hammerArmed,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onClick,
+  }) => {
+    const isCheckerAlt = (row + col) % 2 === 0;
+    const cellBg =
+      frostLayers === 2
+        ? 'bg-[#7DD3FC] border-[#0284C7] shadow-[inset_0_2px_0_rgba(255,255,255,0.85)]'
+        : frostLayers === 1
+        ? 'bg-[#E0F2FE] border-[#38BDF8] shadow-[inset_0_2px_0_rgba(255,255,255,0.9)]'
+        : isCheckerAlt
+        ? 'bg-[#FFF9FC] border-[#F6D5E3]'
+        : 'bg-[#FFF0F6] border-[#F3C8DB]';
+
+    const animClass = isClearing
+      ? 'animate-candy-pop'
+      : justCreated
+      ? 'animate-pop-in'
+      : dropRows > 0
+      ? 'animate-candy-drop'
+      : isHinted
+      ? 'animate-candy-hint'
+      : '';
+
+    const dropStyle =
+      dropRows > 0
+        ? ({ '--candy-drop-y': `${-Math.min(dropRows, 5) * 44}px` } as React.CSSProperties)
+        : undefined;
+
+    return (
+      <button
+        type="button"
+        data-r={row}
+        data-c={col}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onClick={onClick}
+        aria-label={
+          color
+            ? `${CANDY_COLOR_NAMES[color]}${special !== 'none' ? ` (${special})` : ''} row ${
+                row + 1
+              } column ${col + 1}`
+            : `Empty square row ${row + 1} column ${col + 1}`
+        }
+        className={`relative rounded-xl sm:rounded-2xl border-2 flex items-center justify-center p-0.5 sm:p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48] ${cellBg} ${
+          isSelected ? 'ring-3 ring-[#FACC15] border-[#231F20] scale-[1.06] z-10' : ''
+        } ${isWrong ? 'animate-shake-wrong' : ''} ${
+          hammerArmed ? 'hover:ring-2 hover:ring-[#E11D48] cursor-crosshair' : ''
+        }`}
+      >
+        {frostLayers === 2 && (
+          <span
+            aria-hidden="true"
+            className="absolute inset-0.5 rounded-lg border-2 border-white/75 pointer-events-none"
+          />
+        )}
+
+        {tileId !== null && color !== null && (
+          <div
+            key={tileId}
+            style={dropStyle}
+            className={`w-full h-full flex items-center justify-center pointer-events-none ${animClass}`}
+          >
+            <CandySprite color={color} special={special} className="w-full h-full" />
+          </div>
+        )}
+      </button>
+    );
+  }
+);
+
+CandyCell.displayName = 'CandyCell';
+
 export const CandyPopGame: React.FC<CandyPopGameProps> = ({
   candyProgress,
   onUpdateCandyProgress,
@@ -160,6 +271,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
   const fishIdRef = useRef<number>(1);
   const floatIdRef = useRef<number>(1);
   const boardGridRef = useRef<HTMLDivElement | null>(null);
+  const boardSizeRef = useRef<{ width: number; height: number }>({ width: 400, height: 400 });
   const dragOriginRef = useRef<{ row: number; col: number; x: number; y: number } | null>(null);
   const didSwipeRef = useRef<boolean>(false);
   const scoreRef = useRef<number>(0);
@@ -171,6 +283,23 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
   collectedRef.current = collected;
   frostingRef.current = frosting;
   movesRef.current = movesLeft;
+
+  // Cache board pixel size via ResizeObserver so Fish flight animations never force layout reflow
+  useEffect(() => {
+    const el = boardGridRef.current;
+    if (!el) return;
+    const updateSize = () => {
+      boardSizeRef.current = { width: el.clientWidth || 400, height: el.clientHeight || 400 };
+    };
+    updateSize();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(updateSize);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', updateSize);
+    return () => window.removeEventListener('resize', updateSize);
+  }, []);
 
   const triggerCallout = useCallback((text: string) => {
     setCallout(text);
@@ -885,86 +1014,111 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
     triggerCallout('+5 Moves!');
   };
 
-  // Pointer handlers for both drag-swipe and tap-to-swap
-  const handleCellPointerDown = (r: number, c: number, e: React.PointerEvent<HTMLButtonElement>) => {
-    if (isBusy || phase !== 'PLAYING') return;
-    if (blockedSet.has(posKey(r, c)) || !board[r]?.[c]) return;
+  // Stable ref-delegated pointer handlers so memoized CandyCell tiles never re-render needlessly
+  const cellHandlersRef = useRef({
+    onPointerDown: (_r: number, _c: number, _e: React.PointerEvent<HTMLButtonElement>) => {},
+    onPointerMove: (_e: React.PointerEvent<HTMLButtonElement>) => {},
+    onClick: (_r: number, _c: number) => {},
+  });
 
-    if (hammerArmed) {
-      void applyHammerAt({ row: r, col: c });
-      return;
-    }
+  cellHandlersRef.current = {
+    onPointerDown: (r: number, c: number, e: React.PointerEvent<HTMLButtonElement>) => {
+      if (isBusy || phase !== 'PLAYING') return;
+      if (blockedSet.has(posKey(r, c)) || !board[r]?.[c]) return;
 
-    didSwipeRef.current = false;
-    dragOriginRef.current = { row: r, col: c, x: e.clientX, y: e.clientY };
-  };
-
-  const handleCellPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
-    const origin = dragOriginRef.current;
-    if (!origin || isBusy || phase !== 'PLAYING') return;
-
-    const dx = e.clientX - origin.x;
-    const dy = e.clientY - origin.y;
-    const threshold = 20;
-
-    if (Math.abs(dx) < threshold && Math.abs(dy) < threshold) return;
-
-    dragOriginRef.current = null;
-    didSwipeRef.current = true;
-    let targetRow = origin.row;
-    let targetCol = origin.col;
-    if (Math.abs(dx) > Math.abs(dy)) {
-      targetCol += dx > 0 ? 1 : -1;
-    } else {
-      targetRow += dy > 0 ? 1 : -1;
-    }
-
-    if (
-      targetRow >= 0 &&
-      targetRow < level.rows &&
-      targetCol >= 0 &&
-      targetCol < level.cols
-    ) {
-      void attemptSwap({ row: origin.row, col: origin.col }, { row: targetRow, col: targetCol });
-    }
-  };
-
-  const handleCellClick = (r: number, c: number) => {
-    if (didSwipeRef.current) {
-      didSwipeRef.current = false;
-      return;
-    }
-    if (isBusy || phase !== 'PLAYING' || hammerArmed) return;
-    const tile = board[r]?.[c];
-    if (blockedSet.has(posKey(r, c)) || !tile) return;
-
-    dragOriginRef.current = null;
-
-    if (!selectedPos) {
-      // Clicking/tapping a special candy activates it directly! (Swipe/drag to combine with neighbors!)
-      if (tile.special !== 'none') {
-        void activateSpecialAt({ row: r, col: c });
+      if (hammerArmed) {
+        void applyHammerAt({ row: r, col: c });
         return;
       }
-      sound.tap();
-      setSelectedPos({ row: r, col: c });
-      return;
-    }
 
-    if (selectedPos.row === r && selectedPos.col === c) {
-      setSelectedPos(null);
-      return;
-    }
+      didSwipeRef.current = false;
+      dragOriginRef.current = { row: r, col: c, x: e.clientX, y: e.clientY };
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLButtonElement>) => {
+      const origin = dragOriginRef.current;
+      if (!origin || isBusy || phase !== 'PLAYING') return;
 
-    if (isAdjacent(selectedPos, { row: r, col: c })) {
-      void attemptSwap(selectedPos, { row: r, col: c });
-    } else if (tile.special !== 'none') {
-      void activateSpecialAt({ row: r, col: c });
-    } else {
-      sound.tap();
-      setSelectedPos({ row: r, col: c });
-    }
+      const dx = e.clientX - origin.x;
+      const dy = e.clientY - origin.y;
+      const threshold = 20;
+
+      if (Math.abs(dx) < threshold && Math.abs(dy) < threshold) return;
+
+      dragOriginRef.current = null;
+      didSwipeRef.current = true;
+      let targetRow = origin.row;
+      let targetCol = origin.col;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        targetCol += dx > 0 ? 1 : -1;
+      } else {
+        targetRow += dy > 0 ? 1 : -1;
+      }
+
+      if (
+        targetRow >= 0 &&
+        targetRow < level.rows &&
+        targetCol >= 0 &&
+        targetCol < level.cols
+      ) {
+        void attemptSwap({ row: origin.row, col: origin.col }, { row: targetRow, col: targetCol });
+      }
+    },
+    onClick: (r: number, c: number) => {
+      if (didSwipeRef.current) {
+        didSwipeRef.current = false;
+        return;
+      }
+      if (isBusy || phase !== 'PLAYING' || hammerArmed) return;
+      const tile = board[r]?.[c];
+      if (blockedSet.has(posKey(r, c)) || !tile) return;
+
+      dragOriginRef.current = null;
+
+      if (!selectedPos) {
+        if (tile.special !== 'none') {
+          void activateSpecialAt({ row: r, col: c });
+          return;
+        }
+        sound.tap();
+        setSelectedPos({ row: r, col: c });
+        return;
+      }
+
+      if (selectedPos.row === r && selectedPos.col === c) {
+        setSelectedPos(null);
+        return;
+      }
+
+      if (isAdjacent(selectedPos, { row: r, col: c })) {
+        void attemptSwap(selectedPos, { row: r, col: c });
+      } else if (tile.special !== 'none') {
+        void activateSpecialAt({ row: r, col: c });
+      } else {
+        sound.tap();
+        setSelectedPos({ row: r, col: c });
+      }
+    },
   };
+
+  const stablePointerDown = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
+    const r = Number(e.currentTarget.dataset.r);
+    const c = Number(e.currentTarget.dataset.c);
+    cellHandlersRef.current.onPointerDown(r, c, e);
+  }, []);
+
+  const stablePointerMove = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
+    cellHandlersRef.current.onPointerMove(e);
+  }, []);
+
+  const stablePointerUp = useCallback(() => {
+    dragOriginRef.current = null;
+  }, []);
+
+  const stableCellClick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+    const r = Number(e.currentTarget.dataset.r);
+    const c = Number(e.currentTarget.dataset.c);
+    cellHandlersRef.current.onClick(r, c);
+  }, []);
 
   const starProgressPct = Math.min(100, Math.round((score / level.starThresholds[2]) * 100));
   const star1Pct = Math.round((level.starThresholds[0] / level.starThresholds[2]) * 100);
@@ -1156,7 +1310,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
   return (
     <div className="min-h-[100dvh] candy-wallpaper flex flex-col">
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b-[2.5px] border-[#231F20] px-2.5 sm:px-5 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
+      <header className="sticky top-0 z-30 bg-white border-b-[2.5px] border-[#231F20] px-2.5 sm:px-5 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
         <div className="max-w-[1140px] mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <button
@@ -1393,7 +1547,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
           )}
 
           {/* Board Frame */}
-          <div className="relative w-full max-w-[min(94vw,530px)] aspect-square rounded-3xl bg-[#FFE4EE] border-[3.5px] border-[#231F20] shadow-[0_8px_0_rgba(35,31,32,0.18)] p-2 sm:p-3 select-none touch-none">
+          <div className="relative w-full max-w-[min(94vw,530px)] aspect-square rounded-3xl bg-[#FFE4EE] border-[3.5px] border-[#231F20] shadow-[0_8px_0_rgba(35,31,32,0.18)] p-2 sm:p-3 select-none touch-none candy-board-contain">
             <div
               ref={boardGridRef}
               className="relative w-full h-full grid gap-1 sm:gap-1.5"
@@ -1405,91 +1559,31 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
               {board.map((rowArr, r) =>
                 rowArr.map((tile, c) => {
                   const key = posKey(r, c);
-                  const isBlocked = blockedSet.has(key);
-
-                  if (isBlocked) {
+                  if (blockedSet.has(key)) {
                     return <div key={key} aria-hidden="true" className="rounded-xl opacity-0" />;
                   }
 
-                  const frostLayers = frosting[key] ?? 0;
-                  const isSelected = selectedPos?.row === r && selectedPos?.col === c;
-                  const isWrong = wrongPair.has(key);
-                  const isClearing = clearingKeys.has(key);
-                  const isHinted = hintPair.has(key);
-                  const isCheckerAlt = (r + c) % 2 === 0;
-
-                  const cellBg =
-                    frostLayers === 2
-                      ? 'bg-[#7DD3FC] border-[#0284C7] shadow-[inset_0_2px_0_rgba(255,255,255,0.85)]'
-                      : frostLayers === 1
-                      ? 'bg-[#E0F2FE] border-[#38BDF8] shadow-[inset_0_2px_0_rgba(255,255,255,0.9)]'
-                      : isCheckerAlt
-                      ? 'bg-[#FFF9FC] border-[#F6D5E3]'
-                      : 'bg-[#FFF0F6] border-[#F3C8DB]';
-
                   return (
-                    <button
+                    <CandyCell
                       key={key}
-                      type="button"
-                      onPointerDown={(e) => handleCellPointerDown(r, c, e)}
-                      onPointerMove={handleCellPointerMove}
-                      onPointerUp={() => {
-                        dragOriginRef.current = null;
-                      }}
-                      onClick={() => handleCellClick(r, c)}
-                      aria-label={
-                        tile
-                          ? `${CANDY_COLOR_NAMES[tile.color]}${
-                              tile.special !== 'none' ? ` (${tile.special})` : ''
-                            } row ${r + 1} column ${c + 1}`
-                          : `Empty square row ${r + 1} column ${c + 1}`
-                      }
-                      className={`relative rounded-xl sm:rounded-2xl border-2 flex items-center justify-center p-0.5 sm:p-1 transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48] ${cellBg} ${
-                        isSelected
-                          ? 'ring-3 ring-[#FACC15] border-[#231F20] scale-[1.06] z-10'
-                          : ''
-                      } ${isWrong ? 'animate-shake-wrong' : ''} ${
-                        hammerArmed ? 'hover:ring-2 hover:ring-[#E11D48] cursor-crosshair' : ''
-                      }`}
-                    >
-                      {/* Double frosting crystalline corner glint */}
-                      {frostLayers === 2 && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute inset-0.5 rounded-lg border-2 border-white/75 pointer-events-none"
-                        />
-                      )}
-
-                      {tile && (
-                        <div
-                          key={tile.id}
-                          style={
-                            tile.dropRows && tile.dropRows > 0
-                              ? ({
-                                  '--candy-drop-y': `${-Math.min(tile.dropRows, 5) * 44}px`,
-                                } as React.CSSProperties)
-                              : undefined
-                          }
-                          className={`w-full h-full flex items-center justify-center pointer-events-none ${
-                            isClearing
-                              ? 'animate-candy-pop'
-                              : tile.justCreated
-                              ? 'animate-pop-in'
-                              : tile.dropRows && tile.dropRows > 0
-                              ? 'animate-candy-drop'
-                              : isHinted
-                              ? 'animate-candy-hint'
-                              : ''
-                          }`}
-                        >
-                          <CandySprite
-                            color={tile.color}
-                            special={tile.special}
-                            className="w-full h-full drop-shadow-[0_2px_2px_rgba(35,31,32,0.18)]"
-                          />
-                        </div>
-                      )}
-                    </button>
+                      row={r}
+                      col={c}
+                      tileId={tile ? tile.id : null}
+                      color={tile ? tile.color : null}
+                      special={tile ? tile.special : 'none'}
+                      dropRows={tile?.dropRows ?? 0}
+                      justCreated={Boolean(tile?.justCreated)}
+                      frostLayers={frosting[key] ?? 0}
+                      isSelected={selectedPos?.row === r && selectedPos?.col === c}
+                      isWrong={wrongPair.has(key)}
+                      isClearing={clearingKeys.has(key)}
+                      isHinted={hintPair.has(key)}
+                      hammerArmed={hammerArmed}
+                      onPointerDown={stablePointerDown}
+                      onPointerMove={stablePointerMove}
+                      onPointerUp={stablePointerUp}
+                      onClick={stableCellClick}
+                    />
                   );
                 })
               )}
@@ -1525,8 +1619,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
 
               {/* Animated Candy Fish Flying to Priority Targets */}
               {fishFlights.map((flight) => {
-                const gridW = boardGridRef.current?.clientWidth ?? 400;
-                const gridH = boardGridRef.current?.clientHeight ?? 400;
+                const { width: gridW, height: gridH } = boardSizeRef.current;
                 const dxPx = ((flight.toCol - flight.fromCol) / level.cols) * gridW;
                 const dyPx = ((flight.toRow - flight.fromRow) / level.rows) * gridH;
                 const angleDeg = Math.round((Math.atan2(dyPx, dxPx) * 180) / Math.PI);
@@ -1546,11 +1639,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
                       } as React.CSSProperties
                     }
                   >
-                    <CandySprite
-                      color={flight.color}
-                      special="fish"
-                      className="w-full h-full drop-shadow-[0_4px_6px_rgba(35,31,32,0.35)]"
-                    />
+                    <CandySprite color={flight.color} special="fish" className="w-full h-full" />
                   </div>
                 );
               })}
@@ -1595,7 +1684,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
       {/* Booster Coin Shop Modal */}
       {buyBoosterModal && (
         <div
-          className="fixed inset-0 z-50 bg-[#1B2630]/60 backdrop-blur-[2px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#1B2630]/65 flex items-center justify-center p-4"
           onClick={() => setBuyBoosterModal(null)}
         >
           <div
@@ -1691,7 +1780,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
       {/* Candy Pop Level Select Modal */}
       {showLevelModal && (
         <div
-          className="fixed inset-0 z-50 bg-[#1B2630]/55 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4"
+          className="fixed inset-0 z-50 bg-[#1B2630]/65 flex items-center justify-center p-3 sm:p-4"
           onClick={() => setShowLevelModal(false)}
         >
           <div
@@ -1764,7 +1853,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
 
       {/* Victory Modal */}
       {phase === 'VICTORY' && (
-        <div className="fixed inset-0 z-50 bg-[#1B2630]/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#1B2630]/65 flex items-center justify-center p-4">
           <div className="w-full max-w-[440px] rounded-3xl bg-white border-[3px] border-[#231F20] shadow-[0_10px_0_rgba(0,0,0,0.25)] p-6 sm:p-7 text-center animate-pop-in">
             <div className="flex items-center justify-center gap-2 mb-2.5">
               {[1, 2, 3].map((idx) => (
@@ -1874,7 +1963,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
 
       {/* Out of Moves Modal */}
       {phase === 'OUT_OF_MOVES' && (
-        <div className="fixed inset-0 z-50 bg-[#1B2630]/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#1B2630]/65 flex items-center justify-center p-4">
           <div className="w-full max-w-[410px] rounded-3xl bg-white border-[3px] border-[#231F20] shadow-[0_10px_0_rgba(0,0,0,0.25)] p-6 text-center animate-pop-in">
             <div className="flex justify-center gap-1.5 mb-2.5">
               <div className="w-10 h-10">

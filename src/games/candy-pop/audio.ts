@@ -44,7 +44,9 @@ export function preloadCandyAudio(): void {
   if (typeof Audio === 'undefined') return;
   (Object.keys(CANDY_VOICE_URLS) as CandyVoiceKey[]).forEach((key) => {
     const el = getVoiceAudio(key);
-    el?.load();
+    if (el && el.readyState === 0) {
+      el.load();
+    }
   });
 }
 
