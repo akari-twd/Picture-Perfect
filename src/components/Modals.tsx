@@ -171,8 +171,6 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   );
 };
 
-type LevelFilter = 'all' | ScenarioTheme | 'hard';
-
 const THEME_ACCENT: Record<ScenarioTheme, string> = {
   rocket: 'text-[#C94B4B]',
   architect: 'text-[#2C6E91]',
@@ -185,19 +183,6 @@ const THEME_ACCENT: Record<ScenarioTheme, string> = {
   profile: 'text-[#15803D]',
   museum: 'text-[#B45309]',
 };
-
-const THEME_TAB_LABELS: Array<{ id: ScenarioTheme; label: string }> = [
-  { id: 'rocket', label: 'Rockets' },
-  { id: 'architect', label: 'Architects' },
-  { id: 'cafe', label: 'Café' },
-  { id: 'potion', label: 'Potions' },
-  { id: 'places', label: 'Places' },
-  { id: 'drawer', label: 'Drawers' },
-  { id: 'pet', label: 'Pets' },
-  { id: 'portal', label: 'Portals' },
-  { id: 'profile', label: 'Profiles' },
-  { id: 'museum', label: 'Museum' },
-];
 
 interface LevelSelectModalProps {
   levels: PuzzleLevel[];
@@ -239,35 +224,13 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
       )
     )
   );
-  const [filter, setFilter] = useState<LevelFilter>('all');
   const [chapterIdx, setChapterIdx] = useState<number>(initialChapter);
 
-  const availableTabs = useMemo(() => {
-    const tabs: Array<{ id: LevelFilter; label: string }> = [
-      { id: 'all', label: `Unlocked (${unlockedLevels.length})` },
-    ];
-    for (const t of THEME_TAB_LABELS) {
-      if (unlockedLevels.some((l) => l.theme === t.id)) {
-        tabs.push(t);
-      }
-    }
-    if (unlockedLevels.some((l) => l.isHardLevel)) {
-      tabs.push({ id: 'hard', label: 'Hard' });
-    }
-    return tabs;
-  }, [unlockedLevels]);
-
   const visibleLevels = useMemo(() => {
-    if (filter === 'all') {
-      if (unlockedChapters.length <= 1) return unlockedLevels;
-      const range = unlockedChapters[chapterIdx] ?? unlockedChapters[0];
-      return unlockedLevels.filter((l) => l.id >= range.start && l.id <= range.end);
-    }
-    if (filter === 'hard') {
-      return unlockedLevels.filter((l) => l.isHardLevel);
-    }
-    return unlockedLevels.filter((l) => l.theme === filter);
-  }, [unlockedLevels, unlockedChapters, filter, chapterIdx]);
+    if (unlockedChapters.length <= 1) return unlockedLevels;
+    const range = unlockedChapters[chapterIdx] ?? unlockedChapters[0];
+    return unlockedLevels.filter((l) => l.id >= range.start && l.id <= range.end);
+  }, [unlockedLevels, unlockedChapters, chapterIdx]);
 
   const completedCount = Object.keys(progress.completedLevels).length;
   const highestUnlockedId = getHighestUnlockedLevelId(
@@ -307,48 +270,23 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
           </button>
         </div>
 
-        {/* Filter Bar (shown only once multiple themes/chapters are unlocked) */}
-        {(availableTabs.length > 2 || unlockedChapters.length > 1) && (
-          <div className="px-5 py-3 bg-white/80 border-b border-[#DCE8F0] flex flex-col gap-2.5">
-            {availableTabs.length > 2 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {availableTabs.map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setFilter(tab.id)}
-                    className={`px-3 py-1.5 rounded-xl font-display font-bold text-[12.5px] whitespace-nowrap transition-colors ${
-                      filter === tab.id
-                        ? tab.id === 'hard'
-                          ? 'bg-[#DC2626] text-white'
-                          : 'bg-[#231F20] text-white'
-                        : 'bg-[#E9F1F7] text-[#475E6E] hover:bg-[#DCE8F2]'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {filter === 'all' && unlockedChapters.length > 1 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {unlockedChapters.map((ch, idx) => (
-                  <button
-                    key={ch.label}
-                    type="button"
-                    onClick={() => setChapterIdx(idx)}
-                    className={`px-2.5 py-1 rounded-lg font-display font-bold text-[12px] tabular-nums whitespace-nowrap transition-colors ${
-                      chapterIdx === idx
-                        ? 'bg-[#0D6E6E] text-white'
-                        : 'bg-white border border-[#CBDCE7] text-[#496275] hover:border-[#0D6E6E]'
-                    }`}
-                  >
-                    {ch.label}
-                  </button>
-                ))}
-              </div>
-            )}
+        {/* Chapter Range Tabs (shown only once >25 levels are unlocked) */}
+        {unlockedChapters.length > 1 && (
+          <div className="px-5 py-3 bg-white/80 border-b border-[#DCE8F0] flex flex-wrap items-center gap-1.5">
+            {unlockedChapters.map((ch, idx) => (
+              <button
+                key={ch.label}
+                type="button"
+                onClick={() => setChapterIdx(idx)}
+                className={`px-2.5 py-1 rounded-lg font-display font-bold text-[12px] tabular-nums whitespace-nowrap transition-colors ${
+                  chapterIdx === idx
+                    ? 'bg-[#0D6E6E] text-white'
+                    : 'bg-white border border-[#CBDCE7] text-[#496275] hover:border-[#0D6E6E]'
+                }`}
+              >
+                {ch.label}
+              </button>
+            ))}
           </div>
         )}
 
