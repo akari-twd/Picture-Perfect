@@ -334,11 +334,30 @@ export function isSplitSolution(sol: CellSolution | undefined): sol is [CellValu
   return Array.isArray(sol);
 }
 
+export interface LevelCompletionRecord {
+  bestHearts: number;
+  maxHearts: number;
+  bestStars?: number;
+}
+
+export function calculateStars(mistakes: number): number {
+  return Math.max(1, 3 - Math.max(0, mistakes));
+}
+
+export function getRecordStars(record: LevelCompletionRecord | undefined): number {
+  if (!record) return 0;
+  if (typeof record.bestStars === 'number') {
+    return Math.max(1, Math.min(3, record.bestStars));
+  }
+  const inferredMistakes = Math.max(0, record.maxHearts - record.bestHearts);
+  return calculateStars(inferredMistakes);
+}
+
 export interface PlayerProgress {
   coins: number;
   freeHints: number;
   erasers: number;
-  completedLevels: Record<number, { bestHearts: number; maxHearts: number }>;
+  completedLevels: Record<number, LevelCompletionRecord>;
   currentLevelId: number;
   soundEnabled: boolean;
   musicEnabled?: boolean;

@@ -9,6 +9,8 @@ import {
   LevelSaveState,
   PlayerProgress,
   PuzzleLevel,
+  calculateStars,
+  getRecordStars,
   getSolutionValues,
   isSplitSolution,
   makeCellKey,
@@ -26,6 +28,7 @@ import {
   LevelSelectModal,
   OutOfHeartsModal,
   SettingsModal,
+  StarIcon,
   TitleScreen,
   VictoryModal,
   getHighestUnlockedLevelId,
@@ -170,12 +173,14 @@ function createFreshLevelState(levelId: number): LevelSaveState {
 export default function App() {
   const [progress, setProgress] = useState<PlayerProgress>(() => loadProgress());
   const [gameState, setGameState] = useState<GameState>('TITLE_MENU');
-  const [activeLevelId, setActiveLevelId] = useState<number>(() => {
-    const savedId = progress.currentLevelId || 1;
-    return isLevelUnlocked(savedId, progress.completedLevels)
-      ? savedId
-      : getHighestUnlockedLevelId(progress.completedLevels, TOTAL_LEVELS);
-  });
+  const [activeLevelId, setActiveLevelId] = useState<number>(() =>
+    getHighestUnlockedLevelId(progress.completedLevels, TOTAL_LEVELS)
+  );
+
+  const frontierLevelId = useMemo(
+    () => getHighestUnlockedLevelId(progress.completedLevels, TOTAL_LEVELS),
+    [progress.completedLevels]
+  );
 
   const level = useMemo(() => getLevelById(activeLevelId), [activeLevelId]);
   const themeStyle = THEME_STYLE[level.theme];
@@ -195,6 +200,12 @@ export default function App() {
   const [hintMessage, setHintMessage] = useState<string | null>(null);
   const [hoveredClue, setHoveredClue] = useState<ClueDefinition | null>(null);
   const [lastCoinsEarned, setLastCoinsEarned] = useState(0);
+  const [lastVictoryMeta, setLastVictoryMeta] = useState<{
+    starsEarned: number;
+    bestStars: number;
+    mistakes: number;
+    isNewBestStars: boolean;
+  }>({ starsEarned: 3, bestStars: 3, mistakes: 0, isNewBestStars: false });
 
   const [showLevelModal, setShowLevelModal] = useState(false);
   const [showHowToPlay, setShowHowToPlay] = useState(false);
@@ -237,13 +248,19 @@ export default function App() {
 
   useEffect(() => {
     try {
+      // Never let replaying an already-solved level push currentLevelId backwards
+      const savedFrontier = getHighestUnlockedLevelId(progress.completedLevels, TOTAL_LEVELS);
+      const isReplayingSolved = Boolean(progress.completedLevels[activeLevelId]);
+      const nextLevelSaves = isReplayingSolved
+        ? progress.levelSaves
+        : {
+            ...progress.levelSaves,
+            [activeLevelId]: levelState,
+          };
       const toStore: PlayerProgress = {
         ...progress,
-        currentLevelId: activeLevelId,
-        levelSaves: {
-          ...progress.levelSaves,
-          [activeLevelId]: levelState,
-        },
+        currentLevelId: savedFrontier,
+        levelSaves: nextLevelSaves,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(toStore));
     } catch {
@@ -302,10 +319,24 @@ export default function App() {
       sound.tap();
       clearTransientFeedback();
       setNotesMode(false);
+      // Save current frontier in-progress state in memory before jumping away to replay another level
+      if (!progress.completedLevels[activeLevelId] && activeLevelId !== levelId) {
+        setProgress((prev) => ({
+          ...prev,
+          levelSaves: {
+            ...prev.levelSaves,
+            [activeLevelId]: levelState,
+          },
+        }));
+      }
+
       setActiveLevelId(levelId);
       setShowLevelModal(false);
 
-      const saved = !forceFresh ? progress.levelSaves[levelId] : undefined;
+      const isAlreadySolved = Boolean(progress.completedLevels[levelId]);
+      // Replaying an already-solved level always starts clean without erasing completion or frontier progress
+      const saved =
+        !forceFresh && !isAlreadySolved ? progress.levelSaves[levelId] : undefined;
       const nextState =
         saved && saved.revealedItems && saved.hearts > 0
           ? saved
@@ -321,18 +352,27 @@ export default function App() {
       setGameState('PLAYING');
       setSelectedCell(null);
     },
-    [clearTransientFeedback, progress.completedLevels, progress.levelSaves]
+    [activeLevelId, clearTransientFeedback, levelState, progress.completedLevels, progress.levelSaves]
   );
 
   const handleGoHome = useCallback(() => {
     sound.tap();
+    if (!progress.completedLevels[activeLevelId]) {
+      setProgress((prev) => ({
+        ...prev,
+        levelSaves: {
+          ...prev.levelSaves,
+          [activeLevelId]: levelState,
+        },
+      }));
+    }
     clearTransientFeedback();
     setSelectedCell(null);
     setShowLevelModal(false);
     setShowSettings(false);
     setShowHowToPlay(false);
     setGameState('TITLE_MENU');
-  }, [clearTransientFeedback]);
+  }, [activeLevelId, clearTransientFeedback, levelState, progress.completedLevels]);
 
   const handleSelectCell = useCallback(
     (key: CellKey) => {
@@ -498,30 +538,52 @@ export default function App() {
       }
 
       if (isBoardComplete) {
-        const perfectBonus = levelState.hearts === level.maxHearts ? 25 : 0;
-        const alreadySolved = Boolean(progress.completedLevels[level.id]);
+        const starsEarned = calculateStars(updatedLevelState.mistakes);
+        const perfectBonus = updatedLevelState.mistakes === 0 ? 25 : 0;
+        const prevRecord = progress.completedLevels[level.id];
+        const alreadySolved = Boolean(prevRecord);
+        const prevBestStars = getRecordStars(prevRecord);
+        const bestStars = Math.max(prevBestStars, starsEarned);
+        const isNewBestStars = alreadySolved && starsEarned > prevBestStars;
         const earned = alreadySolved
           ? Math.round(level.rewardCoins * 0.4)
           : level.rewardCoins + perfectBonus;
 
         setLastCoinsEarned(earned);
+        setLastVictoryMeta({
+          starsEarned,
+          bestStars,
+          mistakes: updatedLevelState.mistakes,
+          isNewBestStars,
+        });
         setSelectedCell(null);
         setHintMessage(null);
         setHighlightedClueId(null);
 
         setProgress((prev) => {
-          const prevRecord = prev.completedLevels[level.id];
-          const bestHearts = prevRecord
-            ? Math.max(prevRecord.bestHearts, updatedLevelState.hearts)
+          const rec = prev.completedLevels[level.id];
+          const bestHearts = rec
+            ? Math.max(rec.bestHearts, updatedLevelState.hearts)
             : updatedLevelState.hearts;
+          const mergedBestStars = Math.max(getRecordStars(rec), starsEarned);
+          const nextCompleted = {
+            ...prev.completedLevels,
+            [level.id]: {
+              bestHearts,
+              maxHearts: level.maxHearts,
+              bestStars: mergedBestStars,
+            },
+          };
+          const nextFrontier = getHighestUnlockedLevelId(nextCompleted, TOTAL_LEVELS);
+          const nextSaves = { ...prev.levelSaves };
+          delete nextSaves[level.id];
           return {
             ...prev,
             coins: prev.coins + earned,
             erasers: alreadySolved ? prev.erasers : prev.erasers + 1,
-            completedLevels: {
-              ...prev.completedLevels,
-              [level.id]: { bestHearts, maxHearts: level.maxHearts },
-            },
+            currentLevelId: nextFrontier,
+            completedLevels: nextCompleted,
+            levelSaves: nextSaves,
           };
         });
 
@@ -799,26 +861,48 @@ export default function App() {
       setHintMessage('Padlock unlocked early with Magic Eraser!');
 
       if (isComplete) {
-        const perfectBonus = levelState.hearts === level.maxHearts ? 25 : 0;
-        const alreadySolved = Boolean(progress.completedLevels[level.id]);
+        const starsEarned = calculateStars(levelState.mistakes);
+        const perfectBonus = levelState.mistakes === 0 ? 25 : 0;
+        const prevRecord = progress.completedLevels[level.id];
+        const alreadySolved = Boolean(prevRecord);
+        const prevBestStars = getRecordStars(prevRecord);
+        const bestStars = Math.max(prevBestStars, starsEarned);
+        const isNewBestStars = alreadySolved && starsEarned > prevBestStars;
         const earned = alreadySolved
           ? Math.round(level.rewardCoins * 0.4)
           : level.rewardCoins + perfectBonus;
 
         setLastCoinsEarned(earned);
+        setLastVictoryMeta({
+          starsEarned,
+          bestStars,
+          mistakes: levelState.mistakes,
+          isNewBestStars,
+        });
         setSelectedCell(null);
         setProgress((prev) => {
-          const prevRecord = prev.completedLevels[level.id];
-          const bestHearts = prevRecord
-            ? Math.max(prevRecord.bestHearts, levelState.hearts)
+          const rec = prev.completedLevels[level.id];
+          const bestHearts = rec
+            ? Math.max(rec.bestHearts, levelState.hearts)
             : levelState.hearts;
+          const mergedBestStars = Math.max(getRecordStars(rec), starsEarned);
+          const nextCompleted = {
+            ...prev.completedLevels,
+            [level.id]: {
+              bestHearts,
+              maxHearts: level.maxHearts,
+              bestStars: mergedBestStars,
+            },
+          };
+          const nextFrontier = getHighestUnlockedLevelId(nextCompleted, TOTAL_LEVELS);
+          const nextSaves = { ...prev.levelSaves };
+          delete nextSaves[level.id];
           return {
             ...prev,
             coins: prev.coins + earned,
-            completedLevels: {
-              ...prev.completedLevels,
-              [level.id]: { bestHearts, maxHearts: level.maxHearts },
-            },
+            currentLevelId: nextFrontier,
+            completedLevels: nextCompleted,
+            levelSaves: nextSaves,
           };
         });
         scheduleTimeout(() => {
@@ -889,6 +973,7 @@ export default function App() {
     levelState.correctPlacements,
     levelState.eliminated,
     levelState.hearts,
+    levelState.mistakes,
     levelState.revealedItems,
     levelState.unlockedOverrides,
     progress.completedLevels,
@@ -1013,8 +1098,16 @@ export default function App() {
     );
   }
 
-  const hasNextLevel = level.id < TOTAL_LEVELS;
-  const nextIsHard = hasNextLevel && (level.id + 1) % 5 === 0;
+  const liveStars = calculateStars(levelState.mistakes);
+  const allLevelsSolved =
+    frontierLevelId >= TOTAL_LEVELS && Boolean(progress.completedLevels[TOTAL_LEVELS]);
+  const isReplayingSolvedLevel =
+    Boolean(progress.completedLevels[level.id]) && level.id < frontierLevelId;
+  // After finishing any level: always continue to the player's latest unlocked frontier level (never goes backwards!)
+  const targetNextLevelId = allLevelsSolved ? null : frontierLevelId;
+  const targetNextIsHard = targetNextLevelId !== null && targetNextLevelId % 5 === 0;
+  const isReturningToFrontier =
+    targetNextLevelId !== null && targetNextLevelId > level.id + 1;
 
   return (
     <div
@@ -1078,13 +1171,31 @@ export default function App() {
               Level {level.id} · {level.title}
             </span>
           </button>
-          <div
-            className="mt-1.5 flex items-center gap-1.5"
-            aria-label={`${levelState.hearts} of ${level.maxHearts} hearts remaining`}
-          >
-            {Array.from({ length: level.maxHearts }).map((_, idx) => (
-              <HeartIcon key={idx} filled={idx < levelState.hearts} size={22} />
-            ))}
+          <div className="mt-1.5 flex items-center gap-3">
+            <div
+              className="flex items-center gap-1"
+              aria-label={`${levelState.hearts} of ${level.maxHearts} hearts remaining`}
+            >
+              {Array.from({ length: level.maxHearts }).map((_, idx) => (
+                <HeartIcon key={idx} filled={idx < levelState.hearts} size={21} />
+              ))}
+            </div>
+            <span aria-hidden="true" className="w-px h-4 bg-[#231F20]/15" />
+            <div
+              className="flex items-center gap-0.5"
+              title={
+                levelState.mistakes === 0
+                  ? '3 Stars (No errors!)'
+                  : `${liveStars} ${liveStars === 1 ? 'Star' : 'Stars'} (${levelState.mistakes} ${
+                      levelState.mistakes === 1 ? 'error' : 'errors'
+                    })`
+              }
+              aria-label={`${liveStars} of 3 stars`}
+            >
+              {[1, 2, 3].map((starIdx) => (
+                <StarIcon key={starIdx} filled={starIdx <= liveStars} size={18} />
+              ))}
+            </div>
           </div>
         </div>
 
@@ -1135,11 +1246,22 @@ export default function App() {
       {/* Main Responsive Puzzle Workspace */}
       <main className="flex-1 w-full max-w-[1260px] mx-auto px-3 sm:px-6 pt-2 pb-[calc(2rem+env(safe-area-inset-bottom))] grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
         <div className="lg:col-span-7 flex flex-col">
-          <div className="flex items-center justify-between text-[12.5px] font-extrabold text-[#576F80] mb-1 px-1">
-            <span>{level.subtitle}</span>
-            <span className="tabular-nums">
-              {solvedItemCount}/{totalRequiredItems} solved
-            </span>
+          <div className="flex items-center justify-between gap-2 text-[12.5px] font-extrabold text-[#576F80] mb-1 px-1">
+            <span className="truncate">{level.subtitle}</span>
+            <div className="flex items-center gap-2 shrink-0">
+              {isReplayingSolvedLevel && (
+                <button
+                  type="button"
+                  onClick={() => startLevel(frontierLevelId)}
+                  className="px-2 py-0.5 rounded-lg bg-[#FEF3C7] hover:bg-[#FDE68A] border border-[#D97706] text-[#92400E] text-[11px] font-extrabold whitespace-nowrap transition-colors"
+                >
+                  Back to Lv {frontierLevelId} →
+                </button>
+              )}
+              <span className="tabular-nums whitespace-nowrap">
+                {solvedItemCount}/{totalRequiredItems} solved
+              </span>
+            </div>
           </div>
 
           <RocketGrid
@@ -1238,10 +1360,19 @@ export default function App() {
         <VictoryModal
           level={level}
           heartsRemaining={levelState.hearts}
+          starsEarned={lastVictoryMeta.starsEarned}
+          bestStars={lastVictoryMeta.bestStars}
+          mistakes={lastVictoryMeta.mistakes}
+          isNewBestStars={lastVictoryMeta.isNewBestStars}
           coinsEarned={lastCoinsEarned}
-          hasNextLevel={hasNextLevel}
-          nextIsHard={nextIsHard}
-          onNextLevel={() => startLevel(level.id + 1)}
+          targetNextLevelId={targetNextLevelId}
+          targetNextIsHard={targetNextIsHard}
+          isReturningToFrontier={isReturningToFrontier}
+          onNextLevel={() => {
+            if (targetNextLevelId !== null) {
+              startLevel(targetNextLevelId);
+            }
+          }}
           onReplay={() => startLevel(level.id, true)}
           onOpenLevels={() => {
             setGameState('PLAYING');

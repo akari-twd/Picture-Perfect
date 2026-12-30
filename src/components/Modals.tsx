@@ -16,8 +16,14 @@ import {
   ChevronUp,
   Home,
   LogOut,
+  ArrowRight,
 } from 'lucide-react';
-import { PlayerProgress, PuzzleLevel, ScenarioTheme } from '../types/game';
+import {
+  PlayerProgress,
+  PuzzleLevel,
+  ScenarioTheme,
+  getRecordStars,
+} from '../types/game';
 import { CoinIcon, HeartIcon, LiveRocketPortrait, PadlockIcon } from './GameIcons';
 import {
   LiveDrawerPortrait,
@@ -48,6 +54,39 @@ export function getHighestUnlockedLevelId(
   return highest;
 }
 
+export const StarIcon: React.FC<{ filled: boolean; size?: number; className?: string }> = ({
+  filled,
+  size = 18,
+  className = '',
+}) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+    className={`shrink-0 ${className}`}
+  >
+    <path
+      d="M12 2.4L14.95 8.38L21.55 9.34L16.77 14L17.9 20.57L12 17.47L6.1 20.57L7.23 14L2.45 9.34L9.05 8.38L12 2.4Z"
+      fill={filled ? '#FACC15' : '#E2E8F0'}
+      stroke={filled ? '#92400E' : '#94A3B8'}
+      strokeWidth="1.9"
+      strokeLinejoin="round"
+    />
+    {filled && (
+      <path
+        d="M12 5.2L13.5 8.6L10.3 9.2Z"
+        fill="#FEF9C3"
+        opacity="0.7"
+      />
+    )}
+  </svg>
+);
+
+export function getTotalStars(completedLevels: PlayerProgress['completedLevels']): number {
+  return Object.values(completedLevels).reduce((sum, rec) => sum + getRecordStars(rec), 0);
+}
+
 interface TitleScreenProps {
   levels: PuzzleLevel[];
   progress: PlayerProgress;
@@ -66,21 +105,20 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onOpenSettings,
 }) => {
   const completedCount = Object.keys(progress.completedLevels).length;
+  const totalStars = useMemo(
+    () => getTotalStars(progress.completedLevels),
+    [progress.completedLevels]
+  );
   const unlockedLevels = useMemo(
     () => levels.filter((l) => isLevelUnlocked(l.id, progress.completedLevels)),
     [levels, progress.completedLevels]
   );
+  // Always continue from the player's latest unlocked frontier level (never goes backwards)
   const highestUnlockedId = getHighestUnlockedLevelId(
     progress.completedLevels,
     levels.length
   );
-  const resumeLevelId = isLevelUnlocked(
-    progress.currentLevelId,
-    progress.completedLevels
-  )
-    ? progress.currentLevelId
-    : highestUnlockedId;
-  const resumeLevel = levels.find((l) => l.id === resumeLevelId) ?? levels[0];
+  const resumeLevel = levels.find((l) => l.id === highestUnlockedId) ?? levels[0];
 
   return (
     <div className="min-h-[100dvh] sky-wallpaper flex flex-col items-center justify-center px-3.5 sm:px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
@@ -143,7 +181,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               className="inline-flex items-center gap-1.5 hover:text-[#231F20] underline-offset-4 hover:underline whitespace-nowrap"
             >
               <Map className="w-4 h-4" />
-              Unlocked Levels ({completedCount} solved)
+              Unlocked Levels ({completedCount} solved · ★ {totalStars})
             </button>
           )}
           <button
@@ -236,6 +274,10 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
   }, [unlockedLevels, unlockedChapters, chapterIdx]);
 
   const completedCount = Object.keys(progress.completedLevels).length;
+  const totalStars = useMemo(
+    () => getTotalStars(progress.completedLevels),
+    [progress.completedLevels]
+  );
   const highestUnlockedId = getHighestUnlockedLevelId(
     progress.completedLevels,
     levels.length
@@ -256,17 +298,29 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
             <h2 className="font-display font-bold text-[22px] text-[#2B2524]">
               Unlocked Levels
             </h2>
-            <p className="text-[13px] font-bold text-[#5D7282] tabular-nums">
-              {completedCount} completed ·{' '}
-              {highestUnlockedId < levels.length
-                ? `Finish Level ${highestUnlockedId} to unlock Level ${highestUnlockedId + 1}`
-                : 'All levels unlocked!'}
+            <p className="text-[13px] font-bold text-[#5D7282] tabular-nums flex flex-wrap items-center gap-x-1.5">
+              <span>{completedCount} solved</span>
+              {completedCount > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-0.5 text-[#B45309]">
+                    <StarIcon filled size={14} />
+                    {totalStars}/{completedCount * 3}
+                  </span>
+                </>
+              )}
+              <span aria-hidden="true">·</span>
+              <span>
+                {highestUnlockedId < levels.length
+                  ? `Current: Level ${highestUnlockedId}`
+                  : 'All 500 levels unlocked!'}
+              </span>
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-10 h-10 rounded-xl bg-[#EEF5F9] hover:bg-[#DCEAF2] flex items-center justify-center text-[#2B2524] transition-colors"
+            className="w-10 h-10 rounded-xl bg-[#EEF5F9] hover:bg-[#DCEAF2] flex items-center justify-center text-[#2B2524] transition-colors shrink-0"
             aria-label="Close level selector"
           >
             <X className="w-5 h-5" />
@@ -297,8 +351,9 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
         <div className="p-4 sm:p-5 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2.5">
           {visibleLevels.map((lvl) => {
             const record = progress.completedLevels[lvl.id];
+            const bestStars = getRecordStars(record);
+            const isFrontier = lvl.id === highestUnlockedId && !record;
             const isCurrent = lvl.id === activeLevelId;
-            const hasInProgress = Boolean(progress.levelSaves[lvl.id]);
             const isHard = Boolean(lvl.isHardLevel);
 
             return (
@@ -309,6 +364,8 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
                 className={`text-left rounded-2xl p-3 sm:p-3.5 border-2 transition-all active:scale-[0.98] ${
                   isCurrent
                     ? 'bg-[#E6F7F4] border-[#0D6E6E] shadow-[0_3px_0_rgba(13,110,110,0.22)]'
+                    : isFrontier
+                    ? 'bg-[#FFFBEB] border-[#D97706] shadow-[0_3px_0_rgba(217,119,6,0.22)]'
                     : isHard
                     ? 'bg-[#FFF5F5] border-[#DC2626]/70 hover:border-[#B91C1C] shadow-[0_3px_0_rgba(220,38,38,0.16)]'
                     : 'bg-white border-[#CBDCE7] hover:border-[#0D6E6E] shadow-[0_3px_0_rgba(148,184,209,0.25)]'
@@ -319,7 +376,11 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
                     Lv {lvl.id}
                   </span>
 
-                  {isHard ? (
+                  {isFrontier ? (
+                    <span className="text-[11px] font-extrabold text-[#B45309] whitespace-nowrap">
+                      Next Up
+                    </span>
+                  ) : isHard ? (
                     <span className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#DC2626] whitespace-nowrap">
                       <Flame className="w-3.5 h-3.5 fill-[#DC2626]" /> HARD
                     </span>
@@ -327,8 +388,6 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
                     <span className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#15803D]">
                       <Check className="w-3.5 h-3.5 stroke-[3]" /> Done
                     </span>
-                  ) : hasInProgress ? (
-                    <span className="text-[11px] font-extrabold text-[#0D6E6E]">Playing</span>
                   ) : null}
                 </div>
 
@@ -340,12 +399,15 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
                 </p>
 
                 <div className="mt-2.5 pt-2 border-t border-black/8 flex items-center justify-between">
-                  <div className="flex items-center gap-0.5">
-                    {Array.from({ length: lvl.maxHearts }).map((_, idx) => (
-                      <HeartIcon
-                        key={idx}
-                        filled={record ? idx < record.bestHearts : false}
-                        size={14}
+                  <div
+                    className="flex items-center gap-0.5"
+                    aria-label={record ? `${bestStars} of 3 stars` : 'Not yet rated'}
+                  >
+                    {[1, 2, 3].map((starIdx) => (
+                      <StarIcon
+                        key={starIdx}
+                        filled={record ? starIdx <= bestStars : false}
+                        size={15}
                       />
                     ))}
                   </div>
@@ -755,9 +817,14 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => (
 interface VictoryModalProps {
   level: PuzzleLevel;
   heartsRemaining: number;
+  starsEarned: number;
+  bestStars: number;
+  mistakes: number;
+  isNewBestStars: boolean;
   coinsEarned: number;
-  hasNextLevel: boolean;
-  nextIsHard: boolean;
+  targetNextLevelId: number | null;
+  targetNextIsHard: boolean;
+  isReturningToFrontier: boolean;
   onNextLevel: () => void;
   onReplay: () => void;
   onOpenLevels: () => void;
@@ -767,9 +834,14 @@ interface VictoryModalProps {
 export const VictoryModal: React.FC<VictoryModalProps> = ({
   level,
   heartsRemaining,
+  starsEarned,
+  bestStars,
+  mistakes,
+  isNewBestStars,
   coinsEarned,
-  hasNextLevel,
-  nextIsHard,
+  targetNextLevelId,
+  targetNextIsHard,
+  isReturningToFrontier,
   onNextLevel,
   onReplay,
   onOpenLevels,
@@ -777,60 +849,81 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
 }) => (
   <div className="fixed inset-0 z-50 bg-[#1B2630]/60 backdrop-blur-[2px] flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
     <div className="w-full max-w-[460px] rounded-3xl bg-white border-[3px] border-[#231F20] shadow-[0_10px_0_rgba(0,0,0,0.25)] p-6 sm:p-7 text-center animate-pop-in">
-      <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-[#FEF3C7] border-2 border-[#231F20] shadow-[0_3px_0_#231F20] mb-3">
-        <Sparkles className="w-7 h-7 text-[#D97706]" />
+      {/* Celebratory 3-Star Rating Row */}
+      <div className="flex items-center justify-center gap-2 mb-2.5" aria-label={`${starsEarned} of 3 stars earned`}>
+        {[1, 2, 3].map((idx) => (
+          <div
+            key={idx}
+            className={`transition-transform ${idx === 2 ? '-translate-y-1.5 scale-110' : ''}`}
+          >
+            <StarIcon filled={idx <= starsEarned} size={idx === 2 ? 44 : 36} />
+          </div>
+        ))}
       </div>
 
       <p className="font-display font-bold text-[13px] uppercase tracking-wider text-[#0D6E6E]">
         Level {level.id} {level.isHardLevel ? '· Hard Cleared!' : 'Complete'}
+        {isNewBestStars ? ' · New Best!' : ''}
       </p>
-      <h2 className="mt-1 font-display font-bold text-[30px] text-[#2B2524] leading-tight">
-        Puzzle Solved!
+      <h2 className="mt-1 font-display font-bold text-[28px] sm:text-[30px] text-[#2B2524] leading-tight">
+        {mistakes === 0 ? 'Flawless Solve!' : 'Puzzle Solved!'}
       </h2>
-      <p className="mt-1 text-[14px] font-bold text-[#5D7282]">
-        {level.themeLabel} · {level.title}
+      <p className="mt-1 text-[13.5px] font-bold text-[#5D7282]">
+        {mistakes === 0
+          ? 'Zero mistakes — 3 Stars earned!'
+          : `${mistakes} ${mistakes === 1 ? 'mistake' : 'mistakes'} — ${starsEarned} ${
+              starsEarned === 1 ? 'Star' : 'Stars'
+            }${bestStars > starsEarned ? ` (Best kept: ${bestStars}★)` : ''}`}
       </p>
 
-      <div className="mt-5 rounded-2xl bg-[#F4F9FD] border-2 border-[#DCE8F0] p-4 flex items-center justify-around">
-        <div className="flex flex-col items-center gap-1.5">
-          <span className="text-[12px] font-extrabold text-[#64748B]">Hearts Kept</span>
+      <div className="mt-4 rounded-2xl bg-[#F4F9FD] border-2 border-[#DCE8F0] p-3.5 flex items-center justify-around">
+        <div className="flex flex-col items-center gap-1">
+          <span className="text-[11.5px] font-extrabold text-[#64748B]">Hearts Kept</span>
           <div className="flex items-center gap-1">
             {Array.from({ length: level.maxHearts }).map((_, i) => (
-              <HeartIcon key={i} filled={i < heartsRemaining} size={22} />
+              <HeartIcon key={i} filled={i < heartsRemaining} size={20} />
             ))}
           </div>
         </div>
-        <div className="w-px h-10 bg-[#DCE8F0]" />
+        <div className="w-px h-9 bg-[#DCE8F0]" />
         <div className="flex flex-col items-center gap-1">
-          <span className="text-[12px] font-extrabold text-[#64748B]">Reward</span>
-          <div className="flex items-center gap-1.5 font-display font-bold text-[20px] text-[#B45309] tabular-nums">
-            <CoinIcon size={22} />+{coinsEarned}
+          <span className="text-[11.5px] font-extrabold text-[#64748B]">Reward</span>
+          <div className="flex items-center gap-1.5 font-display font-bold text-[19px] text-[#B45309] tabular-nums">
+            <CoinIcon size={20} />+{coinsEarned}
           </div>
         </div>
       </div>
 
-      <div className="mt-6 flex flex-col gap-2.5">
-        {hasNextLevel ? (
+      <div className="mt-5 flex flex-col gap-2.5">
+        {targetNextLevelId !== null ? (
           <button
             type="button"
             onClick={onNextLevel}
-            className={`w-full py-3.5 rounded-2xl text-white font-display font-bold text-[18px] border-[2.5px] border-[#231F20] shadow-[0_4px_0_#231F20] active:translate-y-0.5 transition-all inline-flex items-center justify-center gap-2 ${
-              nextIsHard
+            className={`w-full py-3.5 rounded-2xl text-white font-display font-bold text-[17px] sm:text-[18px] border-[2.5px] border-[#231F20] shadow-[0_4px_0_#231F20] active:translate-y-0.5 transition-all inline-flex items-center justify-center gap-2 ${
+              targetNextIsHard
                 ? 'bg-[#DC2626] hover:bg-[#B91C1C]'
                 : 'bg-[#4BB543] hover:bg-[#3EA137]'
             }`}
           >
-            {nextIsHard && <Flame className="w-5 h-5 fill-white" />}
-            {nextIsHard
-              ? `Next: Hard Level ${level.id + 1}`
-              : `Next Mission (Level ${level.id + 1})`}
+            {targetNextIsHard && <Flame className="w-5 h-5 fill-white shrink-0" />}
+            {isReturningToFrontier ? (
+              <>
+                <span>Continue Level {targetNextLevelId}</span>
+                <ArrowRight className="w-5 h-5 shrink-0" />
+              </>
+            ) : targetNextIsHard ? (
+              `Next: Hard Level ${targetNextLevelId}`
+            ) : (
+              `Next Mission (Level ${targetNextLevelId})`
+            )}
           </button>
         ) : (
           <button
             type="button"
             onClick={onOpenLevels}
-            className="w-full py-3.5 rounded-2xl bg-[#4BB543] hover:bg-[#3EA137] text-white font-display font-bold text-[18px] border-[2.5px] border-[#231F20] shadow-[0_4px_0_#231F20] active:translate-y-0.5 transition-all"
+            className="w-full py-3.5 rounded-2xl bg-[#4BB543] hover:bg-[#3EA137] text-white font-display font-bold text-[18px] border-[2.5px] border-[#231F20] shadow-[0_4px_0_#231F20] active:translate-y-0.5 transition-all inline-flex items-center justify-center gap-2"
           >
+            <Sparkles className="w-5 h-5" />
             All 500 Levels Cleared!
           </button>
         )}
