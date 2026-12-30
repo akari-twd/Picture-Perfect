@@ -44,6 +44,7 @@ export const DEFAULT_CANDY_PROGRESS: CandyProgress = {
   hammers: 3,
   shuffles: 3,
   colorBombs: 2,
+  coconutWheels: 2,
 };
 
 export function loadCandyProgress(): CandyProgress {
@@ -62,6 +63,8 @@ export function loadCandyProgress(): CandyProgress {
       hammers: typeof parsed.hammers === 'number' ? Math.max(0, parsed.hammers) : 3,
       shuffles: typeof parsed.shuffles === 'number' ? Math.max(0, parsed.shuffles) : 3,
       colorBombs: typeof parsed.colorBombs === 'number' ? Math.max(0, parsed.colorBombs) : 2,
+      coconutWheels:
+        typeof parsed.coconutWheels === 'number' ? Math.max(0, parsed.coconutWheels) : 2,
     };
   } catch {
     return DEFAULT_CANDY_PROGRESS;

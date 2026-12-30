@@ -65,6 +65,7 @@ import {
 const HAMMER_COST = 30;
 const SHUFFLE_COST = 25;
 const COLOR_BOMB_COST = 40;
+const COCONUT_WHEEL_COST = 45;
 const EXTRA_MOVES_COST = 50;
 
 const COMBO_CALLOUTS = [
@@ -120,6 +121,7 @@ interface CandyCellProps {
   isWrong: boolean;
   isClearing: boolean;
   isTransforming: boolean;
+  isWrappedArmed: boolean;
   isHinted: boolean;
   hammerArmed: boolean;
   onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => void;
@@ -144,6 +146,7 @@ const CandyCell: React.FC<CandyCellProps> = React.memo(
     isWrong,
     isClearing,
     isTransforming,
+    isWrappedArmed,
     isHinted,
     hammerArmed,
     onPointerDown,
@@ -201,8 +204,10 @@ const CandyCell: React.FC<CandyCellProps> = React.memo(
         className={`relative rounded-xl sm:rounded-2xl border-2 flex items-center justify-center p-0.5 sm:p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48] ${cellBg} ${
           isSelected ? 'ring-3 ring-[#FACC15] border-[#231F20] scale-[1.06] z-10' : ''
         } ${isTransforming ? 'ring-3 ring-[#FEF08A] z-10' : ''} ${
-          isWrong ? 'animate-shake-wrong' : ''
-        } ${hammerArmed ? 'hover:ring-2 hover:ring-[#E11D48] cursor-crosshair' : ''}`}
+          isWrappedArmed ? 'ring-3 ring-[#FB923C] animate-candy-hint z-10' : ''
+        } ${isWrong ? 'animate-shake-wrong' : ''} ${
+          hammerArmed ? 'hover:ring-2 hover:ring-[#E11D48] cursor-crosshair' : ''
+        }`}
       >
         {frostLayers === 2 && (
           <span
@@ -524,9 +529,11 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
         label: string;
         bonusPoints: number;
         focusPos: GridPos;
+        skipWrappedFuse?: boolean;
       } | null,
       nextMoves: number,
-      token: number
+      token: number,
+      lastSwipeDir: 'h' | 'v' | null = null
     ) => {
       let currBoard = cloneBoard(startingBoard);
       let currFrosting = { ...frostingRef.current };
@@ -535,6 +542,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
       let currScore = scoreRef.current;
       let comboStep = 0;
       let pendingPreferred = preferredSpawns;
+      let pendingSwipeDir: 'h' | 'v' | null = lastSwipeDir;
 
       // Step 0: Direct special activation (tap on special) or direct special+special combo swap
       if (initialSpecialClear) {
@@ -631,7 +639,20 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
         for (const key of expanded.clearedKeys) {
           if (unlockedThisStep.has(key)) continue;
           const [rStr, cStr] = key.split(',');
-          currBoard[Number(rStr)][Number(cStr)] = null;
+          const r = Number(rStr);
+          const c = Number(cStr);
+          const t = currBoard[r]?.[c];
+          if (
+            t &&
+            t.special === 'wrapped' &&
+            !t.wrappedFuse &&
+            !initialSpecialClear.skipWrappedFuse
+          ) {
+            // Wrapped Candy activates TWICE: keep it armed in place while surrounding 8 candies fall!
+            currBoard[r][c] = { ...t, wrappedFuse: true, dropRows: 0, justCreated: false };
+            continue;
+          }
+          currBoard[r][c] = null;
         }
         setClearingKeys(new Set());
         setBeams([]);
@@ -642,14 +663,131 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
         await sleep(270);
         if (runTokenRef.current !== token) return;
         pendingPreferred = [];
+        pendingSwipeDir = null;
       }
 
-      // Main Match & Cascade Loop
+      // Main Match & Cascade Loop (also detonates armed Wrapped Candy 2nd blasts!)
       while (true) {
         if (runTokenRef.current !== token) return;
 
-        const groups = findMatchGroups(currBoard, pendingPreferred);
+        // First: detonate any Wrapped Candy waiting for its 2nd 3×3 explosion
+        const armedWrappedPositions: GridPos[] = [];
+        for (let r = 0; r < level.rows; r++) {
+          for (let c = 0; c < level.cols; c++) {
+            const t = currBoard[r]?.[c];
+            if (t && t.special === 'wrapped' && t.wrappedFuse) {
+              armedWrappedPositions.push({ row: r, col: c });
+            }
+          }
+        }
+        if (armedWrappedPositions.length > 0) {
+          const secondCleared = new Set<string>();
+          for (const wp of armedWrappedPositions) {
+            for (let dr = -1; dr <= 1; dr++) {
+              for (let dc = -1; dc <= 1; dc++) {
+                const rr = wp.row + dr;
+                const cc = wp.col + dc;
+                const k = posKey(rr, cc);
+                if (
+                  rr >= 0 &&
+                  rr < level.rows &&
+                  cc >= 0 &&
+                  cc < level.cols &&
+                  !blockedSet.has(k) &&
+                  currBoard[rr]?.[cc]
+                ) {
+                  secondCleared.add(k);
+                }
+              }
+            }
+          }
+          const alreadyDetonated = new Set(armedWrappedPositions.map((p) => posKey(p.row, p.col)));
+          const expanded2 = expandChainReactions(
+            currBoard,
+            secondCleared,
+            { level, frosting: currFrosting, collected: currCollected },
+            blockedSet,
+            beamIdRef.current,
+            fishIdRef.current,
+            alreadyDetonated
+          );
+          beamIdRef.current += expanded2.beams.length + 1;
+          fishIdRef.current += expanded2.fishFlights.length + 1;
+          sound.candySpecial();
+          if (expanded2.fishFlights.length > 0) setFishFlights(expanded2.fishFlights);
+          if (expanded2.beams.length > 0) setBeams(expanded2.beams);
+          setClearingKeys(expanded2.clearedKeys);
+          triggerCallout('Wrapped Blast!');
+
+          const unlocked2 = new Set<string>();
+          let cCount2 = 0;
+          for (const key of expanded2.clearedKeys) {
+            const [rStr, cStr] = key.split(',');
+            const r = Number(rStr);
+            const c = Number(cStr);
+            if (currLocks.has(key)) {
+              currLocks.delete(key);
+              unlocked2.add(key);
+              cCount2 += 1;
+              continue;
+            }
+            const tile = currBoard[r]?.[c];
+            if (tile) {
+              cCount2 += 1;
+              if (tile.special !== 'color-bomb' && tile.special !== 'coconut-wheel') {
+                currCollected[tile.color] = (currCollected[tile.color] ?? 0) + 1;
+              }
+            }
+            if (currFrosting[key]) {
+              if (currFrosting[key] <= 1) delete currFrosting[key];
+              else currFrosting[key] -= 1;
+            }
+          }
+          const gained2 = 220 + cCount2 * 35;
+          currScore += gained2;
+          setScore(currScore);
+          scoreRef.current = currScore;
+          setCollected({ ...currCollected });
+          collectedRef.current = { ...currCollected };
+          setFrosting({ ...currFrosting });
+          frostingRef.current = { ...currFrosting };
+          setLocks(new Set(currLocks));
+          locksRef.current = new Set(currLocks);
+          addFloatingScore(
+            armedWrappedPositions[0].row,
+            armedWrappedPositions[0].col,
+            `+${gained2}`,
+            '#EA580C'
+          );
+
+          await sleep(
+            expanded2.fishFlights.length > 0
+              ? 560
+              : expanded2.beams.length > 0
+              ? 380
+              : 290
+          );
+          if (runTokenRef.current !== token) return;
+
+          for (const key of expanded2.clearedKeys) {
+            if (unlocked2.has(key)) continue;
+            const [rStr, cStr] = key.split(',');
+            currBoard[Number(rStr)][Number(cStr)] = null;
+          }
+          setClearingKeys(new Set());
+          setBeams([]);
+          setFishFlights([]);
+
+          currBoard = applyGravityAndRefill(currBoard, level);
+          setBoard(currBoard);
+          await sleep(270);
+          if (runTokenRef.current !== token) return;
+          continue;
+        }
+
+        const groups = findMatchGroups(currBoard, pendingPreferred, pendingSwipeDir);
         pendingPreferred = [];
+        pendingSwipeDir = null;
         if (groups.length === 0) break;
 
         comboStep += 1;
@@ -772,11 +910,19 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
         );
         if (runTokenRef.current !== token) return;
 
-        // Clear matched cells (keeping freshly unlocked tiles intact), then place newly earned special candies
+        // Clear matched cells (keeping freshly unlocked tiles & 1st-blast Wrapped Candies intact)
+        const spawnKeySet = new Set(spawns.map((s) => posKey(s.pos.row, s.pos.col)));
         for (const key of expanded.clearedKeys) {
           if (unlockedThisWave.has(key)) continue;
           const [rStr, cStr] = key.split(',');
-          currBoard[Number(rStr)][Number(cStr)] = null;
+          const r = Number(rStr);
+          const c = Number(cStr);
+          const t = currBoard[r]?.[c];
+          if (t && t.special === 'wrapped' && !t.wrappedFuse && !spawnKeySet.has(key)) {
+            currBoard[r][c] = { ...t, wrappedFuse: true, dropRows: 0, justCreated: false };
+            continue;
+          }
+          currBoard[r][c] = null;
         }
         for (const sp of spawns) {
           currBoard[sp.pos.row][sp.pos.col] = createCandyTile(sp.color, sp.special, 0, true);
@@ -955,6 +1101,9 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
 
         beamIdRef.current += specialSwap.beams.length + 1;
         fishIdRef.current += specialSwap.fishFlights.length + 1;
+        const isColorBombCombo =
+          Boolean(specialSwap.transforms && specialSwap.transforms.length > 0) &&
+          (tileA.special === 'color-bomb' || tileB.special === 'color-bomb');
         await runCascadeLoop(
           boardForBlast,
           [a, b],
@@ -966,9 +1115,11 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
             label: specialSwap.label,
             bonusPoints: specialSwap.bonusPoints,
             focusPos: b,
+            skipWrappedFuse: isColorBombCombo,
           },
           nextMoves,
-          token
+          token,
+          a.row === b.row ? 'h' : 'v'
         );
         return;
       }
@@ -1013,7 +1164,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
         }
       }
 
-      await runCascadeLoop(swapped, [a, b], null, nextMoves, token);
+      await runCascadeLoop(swapped, [a, b], null, nextMoves, token, a.row === b.row ? 'h' : 'v');
     },
     [blockedSet, board, isBusy, level, phase, runCascadeLoop]
   );
@@ -1107,9 +1258,54 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
     triggerCallout('Color Bomb Ready!');
   };
 
+  const handleUseCoconutWheelBooster = () => {
+    if (isBusy || phase !== 'PLAYING') return;
+    const count = candyProgress.coconutWheels ?? 2;
+    if (count <= 0) {
+      sound.tap();
+      setBuyBoosterModal('coconutWheel');
+      return;
+    }
+    const candidates: GridPos[] = [];
+    for (let r = 0; r < level.rows; r++) {
+      for (let c = 0; c < level.cols; c++) {
+        const t = board[r][c];
+        if (t && t.special === 'none' && !blockedSet.has(posKey(r, c))) {
+          candidates.push({ row: r, col: c });
+        }
+      }
+    }
+    if (candidates.length === 0) return;
+
+    const target = candidates[Math.floor(Math.random() * candidates.length)];
+    sound.candySpecial();
+    setHammerArmed(false);
+    setSelectedPos(null);
+    setHintPair(new Set());
+    onUpdateCandyProgress((prev) => ({
+      ...prev,
+      coconutWheels: Math.max(0, (prev.coconutWheels ?? 2) - 1),
+    }));
+    setBoard((prev) => {
+      const next = cloneBoard(prev);
+      const curr = next[target.row][target.col];
+      if (curr) {
+        next[target.row][target.col] = createCandyTile(curr.color, 'coconut-wheel', 0, true);
+      }
+      return next;
+    });
+    triggerCallout('Coconut Wheel!');
+  };
+
   const handleBuyBooster = (type: CandyBoosterType, qty: 1 | 3) => {
     const unitCost =
-      type === 'hammer' ? HAMMER_COST : type === 'shuffle' ? SHUFFLE_COST : COLOR_BOMB_COST;
+      type === 'hammer'
+        ? HAMMER_COST
+        : type === 'shuffle'
+        ? SHUFFLE_COST
+        : type === 'colorBomb'
+        ? COLOR_BOMB_COST
+        : COCONUT_WHEEL_COST;
     const totalCost = qty === 3 ? Math.round(unitCost * 2.5) : unitCost;
     if (coins < totalCost) {
       sound.wrong();
@@ -1123,6 +1319,8 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
       hammers: type === 'hammer' ? prev.hammers + qty : prev.hammers,
       shuffles: type === 'shuffle' ? prev.shuffles + qty : prev.shuffles,
       colorBombs: type === 'colorBomb' ? prev.colorBombs + qty : prev.colorBombs,
+      coconutWheels:
+        type === 'coconutWheel' ? (prev.coconutWheels ?? 2) + qty : prev.coconutWheels ?? 2,
     }));
     setBuyBoosterModal(null);
   };
@@ -1367,7 +1565,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
   );
 
   const renderBoosters = (compact = false) => (
-    <div className={`grid grid-cols-3 gap-2 ${compact ? 'w-full max-w-[460px] mx-auto' : ''}`}>
+    <div className={`grid grid-cols-4 gap-1.5 sm:gap-2 ${compact ? 'w-full max-w-[480px] mx-auto' : ''}`}>
       {/* Lollipop Hammer */}
       <button
         type="button"
@@ -1435,8 +1633,29 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
         <div className="w-6 h-6">
           <CandySprite color="red" special="color-bomb" />
         </div>
-        <span className="font-display font-bold text-[11.5px] text-[#2B2524] leading-none">
-          Color Bomb
+        <span className="font-display font-bold text-[10.5px] text-[#2B2524] leading-none">
+          Bomb
+        </span>
+      </button>
+
+      {/* Coconut Wheel Booster */}
+      <button
+        type="button"
+        disabled={isBusy || phase !== 'PLAYING'}
+        onClick={handleUseCoconutWheelBooster}
+        className="relative flex flex-col items-center justify-center gap-1 py-2 px-1.5 rounded-2xl bg-white hover:bg-[#FDF2F8] border-2 border-[#231F20] shadow-[0_3px_0_#231F20] active:translate-y-0.5 transition-all disabled:opacity-55"
+        title="Drop a Coconut Wheel onto the board — rolls & converts first 3 candies to Striped!"
+      >
+        {(candyProgress.coconutWheels ?? 2) > 0 && (
+          <span className="absolute -top-2 -right-1.5 min-w-[22px] h-[22px] px-1 rounded-full bg-[#DB2777] text-white font-display font-bold text-[11px] border-2 border-[#231F20] flex items-center justify-center tabular-nums">
+            {candyProgress.coconutWheels ?? 2}
+          </span>
+        )}
+        <div className="w-6 h-6">
+          <CandySprite color="red" special="coconut-wheel" />
+        </div>
+        <span className="font-display font-bold text-[10.5px] text-[#2B2524] leading-none">
+          Wheel
         </span>
       </button>
     </div>
@@ -1750,22 +1969,22 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
           </div>
 
           {/* Compact Special Candies Cheat Sheet */}
-          <div className="rounded-2xl bg-white/90 border-2 border-[#231F20]/20 px-4 py-3 text-[12px] font-bold text-[#4B5563] space-y-1.5">
+          <div className="rounded-2xl bg-white/90 border-2 border-[#231F20]/20 px-4 py-3 text-[11.5px] font-bold text-[#4B5563] space-y-1.5">
             <p className="font-display font-bold text-[13px] text-[#2B2524]">Special Candies</p>
             <p>
-              <strong className="text-[#0284C7]">2×2 Square:</strong> Candy Fish (clears beside candies + swims to what you need most!)
+              <strong className="text-[#BE123C]">Match 4:</strong> Striped Candy (clears row/col, follows swipe direction)
             </p>
             <p>
-              <strong className="text-[#BE123C]">Match 4:</strong> Striped Candy (clears a full line)
+              <strong className="text-[#C2410C]">T or L Match:</strong> Wrapped Candy (3×3 blast, activates <strong>TWICE</strong>!)
             </p>
             <p>
-              <strong className="text-[#C2410C]">T or L Match:</strong> Wrapped Bomb (3×3 blast)
+              <strong className="text-[#7E22CE]">Match 5:</strong> Colour Bomb (clears all candies of that color)
             </p>
             <p>
-              <strong className="text-[#7E22CE]">Match 5:</strong> Color Bomb (clears an entire color)
+              <strong className="text-[#0284C7]">2×2 Square:</strong> Jelly Fish (hits <strong>3 priority targets</strong>!)
             </p>
-            <p className="text-[#0F766E]">
-              Tap OR move any Special Candy to activate it, or swap two specials for a Mega Combo!
+            <p>
+              <strong className="text-[#DB2777]">Booster:</strong> Coconut Wheel (rolls straight & turns first 3 candies into Striped!)
             </p>
           </div>
         </aside>
@@ -1826,6 +2045,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
                       isWrong={wrongPair.has(key)}
                       isClearing={clearingKeys.has(key)}
                       isTransforming={transformingKeys.has(key)}
+                      isWrappedArmed={Boolean(tile?.wrappedFuse)}
                       isHinted={hintPair.has(key)}
                       hammerArmed={hammerArmed}
                       onPointerDown={stablePointerDown}
@@ -2070,20 +2290,26 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
                   ? HAMMER_COST
                   : buyBoosterModal === 'shuffle'
                   ? SHUFFLE_COST
-                  : COLOR_BOMB_COST;
+                  : buyBoosterModal === 'colorBomb'
+                  ? COLOR_BOMB_COST
+                  : COCONUT_WHEEL_COST;
               const packCost = Math.round(unitCost * 2.5);
               const label =
                 buyBoosterModal === 'hammer'
                   ? 'Lollipop Hammer'
                   : buyBoosterModal === 'shuffle'
                   ? 'Shuffle Wand'
-                  : 'Color Bomb';
+                  : buyBoosterModal === 'colorBomb'
+                  ? 'Color Bomb'
+                  : 'Coconut Wheel';
               const desc =
                 buyBoosterModal === 'hammer'
                   ? 'Smash any single candy or frosting square without using a move.'
                   : buyBoosterModal === 'shuffle'
                   ? 'Reshuffle the entire board instantly with zero move cost.'
-                  : 'Drop a rainbow Color Bomb onto the board ready to swap!';
+                  : buyBoosterModal === 'colorBomb'
+                  ? 'Drop a rainbow Color Bomb onto the board ready to swap!'
+                  : 'Drop a pink Coconut Wheel — rolls across the path & activates 3 Striped candies!';
 
               return (
                 <>
@@ -2093,9 +2319,13 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
                         <LollipopHammerIcon className="w-9 h-9" />
                       ) : buyBoosterModal === 'shuffle' ? (
                         <Shuffle className="w-7 h-7 text-[#0284C7]" />
-                      ) : (
+                      ) : buyBoosterModal === 'colorBomb' ? (
                         <div className="w-10 h-10">
                           <CandySprite color="red" special="color-bomb" />
+                        </div>
+                      ) : (
+                        <div className="w-10 h-10">
+                          <CandySprite color="red" special="coconut-wheel" />
                         </div>
                       )}
                     </div>

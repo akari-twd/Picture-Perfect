@@ -101,7 +101,7 @@ export function pickBestFishTargets(
         priority += 850;
       }
 
-      if (tile.special !== 'color-bomb') {
+      if (tile.special !== 'color-bomb' && tile.special !== 'coconut-wheel') {
         const remForColor = neededColors.get(tile.color) ?? 0;
         if (remForColor > 0) {
           priority += 520 + Math.min(100, remForColor * 3);
@@ -148,7 +148,7 @@ export function pickSmartColorForBomb(
       const key = posKey(r, c);
       if (blockedSet.has(key)) continue;
       const tile = board[r][c];
-      if (!tile || tile.special === 'color-bomb') continue;
+      if (!tile || tile.special === 'color-bomb' || tile.special === 'coconut-wheel') continue;
 
       let add = 10;
       if (neededColors.has(tile.color)) add += 45;
@@ -190,7 +190,8 @@ interface RawShape {
  */
 export function findMatchGroups(
   board: CandyBoard,
-  preferredPositions: GridPos[] = []
+  preferredPositions: GridPos[] = [],
+  lastSwipeDir: 'h' | 'v' | null = null
 ): MatchGroup[] {
   const rows = board.length;
   const cols = board[0]?.length ?? 0;
@@ -201,7 +202,7 @@ export function findMatchGroups(
     let c = 0;
     while (c < cols) {
       const tile = board[r][c];
-      if (!tile || tile.special === 'color-bomb') {
+      if (!tile || tile.special === 'color-bomb' || tile.special === 'coconut-wheel') {
         c++;
         continue;
       }
@@ -210,6 +211,7 @@ export function findMatchGroups(
         end < cols &&
         board[r][end] &&
         board[r][end]!.special !== 'color-bomb' &&
+        board[r][end]!.special !== 'coconut-wheel' &&
         board[r][end]!.color === tile.color
       ) {
         end++;
@@ -228,7 +230,7 @@ export function findMatchGroups(
     let r = 0;
     while (r < rows) {
       const tile = board[r][c];
-      if (!tile || tile.special === 'color-bomb') {
+      if (!tile || tile.special === 'color-bomb' || tile.special === 'coconut-wheel') {
         r++;
         continue;
       }
@@ -237,6 +239,7 @@ export function findMatchGroups(
         end < rows &&
         board[end][c] &&
         board[end][c]!.special !== 'color-bomb' &&
+        board[end][c]!.special !== 'coconut-wheel' &&
         board[end][c]!.color === tile.color
       ) {
         end++;
@@ -266,6 +269,10 @@ export function findMatchGroups(
         b.special !== 'color-bomb' &&
         d.special !== 'color-bomb' &&
         e.special !== 'color-bomb' &&
+        a.special !== 'coconut-wheel' &&
+        b.special !== 'coconut-wheel' &&
+        d.special !== 'coconut-wheel' &&
+        e.special !== 'coconut-wheel' &&
         a.color === b.color &&
         a.color === d.color &&
         a.color === e.color
@@ -346,6 +353,7 @@ export function findMatchGroups(
       }
     }
 
+    const preferredMatch = preferredPositions.find((pp) => uniquePosMap.has(posKey(pp.row, pp.col)));
     const positions = Array.from(uniquePosMap.values());
     let spawnSpecial: CandySpecial = 'none';
     if (maxLineLen >= 5) {
@@ -355,13 +363,17 @@ export function findMatchGroups(
     } else if (hasSquare) {
       spawnSpecial = 'fish';
     } else if (maxLineLen === 4) {
-      spawnSpecial = maxLineOrientation === 'h' ? 'striped-v' : 'striped-h';
+      // Exact Candy Crush rule: Striped Candy direction follows your last swipe direction!
+      if (preferredMatch && lastSwipeDir) {
+        spawnSpecial = lastSwipeDir === 'h' ? 'striped-h' : 'striped-v';
+      } else {
+        spawnSpecial = maxLineOrientation === 'h' ? 'striped-v' : 'striped-h';
+      }
     }
 
     let spawnPos: GridPos | null = null;
     if (spawnSpecial !== 'none') {
-      const preferred = preferredPositions.find((pp) => uniquePosMap.has(posKey(pp.row, pp.col)));
-      spawnPos = preferred ?? positions[Math.floor(positions.length / 2)];
+      spawnPos = preferredMatch ?? positions[Math.floor(positions.length / 2)];
     }
 
     groups.push({
@@ -437,6 +449,8 @@ export function findAnyValidMove(
         if (
           ta.special === 'color-bomb' ||
           tb.special === 'color-bomb' ||
+          ta.special === 'coconut-wheel' ||
+          tb.special === 'coconut-wheel' ||
           (ta.special !== 'none' && tb.special !== 'none')
         ) {
           return [a, b];
@@ -683,14 +697,14 @@ export function evaluateSingleSpecialActivation(
   }
 
   if (tile.special === 'fish') {
-    // Delete orthogonal beside candies (up, down, left, right) around the Fish
+    // Delete orthogonal beside candies (up, down, left, right) around the moved/tapped Fish
     addCell(pos.row - 1, pos.col);
     addCell(pos.row + 1, pos.col);
     addCell(pos.row, pos.col - 1);
     addCell(pos.row, pos.col + 1);
 
-    // And swim to the highest-priority target tile that isn't already cleared!
-    const targets = pickBestFishTargets(board, ctx, blockedSet, cleared, 1);
+    // Classic Jelly Fish effect: swims to 3 priority targets (removing 1 layer from each!)
+    const targets = pickBestFishTargets(board, ctx, blockedSet, cleared, 3);
     for (const target of targets) {
       addCell(target.row, target.col);
       fishFlights.push({
@@ -703,7 +717,27 @@ export function evaluateSingleSpecialActivation(
         payload: 'none',
       });
     }
-    return { clearedKeys: cleared, beams, fishFlights, label: 'Candy Fish!', bonusPoints: 220 };
+    return { clearedKeys: cleared, beams, fishFlights, label: 'Jelly Fish!', bonusPoints: 260 };
+  }
+
+  if (tile.special === 'coconut-wheel') {
+    // Direct tap rolls horizontally to the right, clearing its path & converting first 3 candies to Striped!
+    const wheelRes = evaluateCoconutWheelRoll(
+      board,
+      pos,
+      0,
+      1,
+      blockedSet,
+      beamId
+    );
+    return {
+      clearedKeys: wheelRes.clearedKeys,
+      beams: wheelRes.beams,
+      fishFlights,
+      transforms: wheelRes.transforms,
+      label: 'Coconut Wheel!',
+      bonusPoints: 480,
+    };
   }
 
   if (tile.special === 'color-bomb') {
@@ -719,6 +753,74 @@ export function evaluateSingleSpecialActivation(
   }
 
   return null;
+}
+
+function evaluateCoconutWheelRoll(
+  board: CandyBoard,
+  origin: GridPos,
+  dr: number,
+  dc: number,
+  blockedSet: Set<string>,
+  beamIdStart: number
+): { clearedKeys: Set<string>; beams: LineBeam[]; transforms: CandyTransform[] } {
+  const rows = board.length;
+  const cols = board[0]?.length ?? 0;
+  const cleared = new Set<string>();
+  const beams: LineBeam[] = [];
+  const transforms: CandyTransform[] = [];
+  let beamId = beamIdStart;
+
+  const isHorizontal = dc !== 0;
+  const addCell = (r: number, c: number) => {
+    const k = posKey(r, c);
+    if (r >= 0 && r < rows && c >= 0 && c < cols && !blockedSet.has(k) && board[r][c]) {
+      cleared.add(k);
+    }
+  };
+
+  // Visual beam for the Coconut Wheel's own roll path
+  addCell(origin.row, origin.col);
+  beams.push({
+    id: beamId++,
+    orientation: isHorizontal ? 'h' : 'v',
+    index: isHorizontal ? origin.row : origin.col,
+    color: 'red',
+  });
+
+  // Walk in direction (dr, dc), clearing every tile & converting first 3 candies to perpendicular Striped Candies!
+  let r = origin.row + dr;
+  let c = origin.col + dc;
+  let converted = 0;
+  while (r >= 0 && r < rows && c >= 0 && c < cols) {
+    const k = posKey(r, c);
+    if (!blockedSet.has(k) && board[r][c]) {
+      const tile = board[r][c]!;
+      addCell(r, c);
+      if (converted < 3) {
+        converted += 1;
+        const stripeSpecial: CandySpecial = isHorizontal ? 'striped-v' : 'striped-h';
+        transforms.push({
+          row: r,
+          col: c,
+          fromRow: origin.row,
+          fromCol: origin.col,
+          color: tile.color,
+          special: stripeSpecial,
+        });
+        if (isHorizontal) {
+          beams.push({ id: beamId++, orientation: 'v', index: c, color: tile.color });
+          for (let rr = 0; rr < rows; rr++) addCell(rr, c);
+        } else {
+          beams.push({ id: beamId++, orientation: 'h', index: r, color: tile.color });
+          for (let cc = 0; cc < cols; cc++) addCell(r, cc);
+        }
+      }
+    }
+    r += dr;
+    c += dc;
+  }
+
+  return { clearedKeys: cleared, beams, transforms };
 }
 
 /**
@@ -755,12 +857,41 @@ export function evaluateSpecialSwap(
 
   const isBombA = tileA.special === 'color-bomb';
   const isBombB = tileB.special === 'color-bomb';
+  const isWheelA = tileA.special === 'coconut-wheel';
+  const isWheelB = tileB.special === 'coconut-wheel';
   const isStripeA = tileA.special === 'striped-h' || tileA.special === 'striped-v';
   const isStripeB = tileB.special === 'striped-h' || tileB.special === 'striped-v';
   const isWrapA = tileA.special === 'wrapped';
   const isWrapB = tileB.special === 'wrapped';
   const isFishA = tileA.special === 'fish';
   const isFishB = tileB.special === 'fish';
+
+  // 0. Coconut Wheel + any candy (rolls in the exact swipe direction!)
+  if (isWheelA || isWheelB) {
+    // tileA is at b after swap? Note: caller passes `swapped` where moved wheel sits at a or b.
+    const wheelPos = isWheelA ? a : b;
+    const otherPos = isWheelA ? b : a;
+    // Roll toward the direction the wheel moved (from otherPos -> wheelPos)
+    const dr = Math.sign(wheelPos.row - otherPos.row);
+    const dc = Math.sign(wheelPos.col - otherPos.col);
+    const roll = evaluateCoconutWheelRoll(
+      board,
+      wheelPos,
+      dr === 0 && dc === 0 ? 0 : dr,
+      dr === 0 && dc === 0 ? 1 : dc,
+      blockedSet,
+      beamId
+    );
+    roll.clearedKeys.add(posKey(otherPos.row, otherPos.col));
+    return {
+      clearedKeys: roll.clearedKeys,
+      beams: roll.beams,
+      fishFlights,
+      transforms: roll.transforms,
+      label: 'Coconut Wheel!',
+      bonusPoints: 520,
+    };
+  }
 
   // 1. Color Bomb + Color Bomb => Clear ENTIRE board!
   if (isBombA && isBombB) {
@@ -1100,7 +1231,7 @@ export function expandChainReactions(
         }
       }
     } else if (tile.special === 'fish') {
-      const targets = pickBestFishTargets(board, ctx, blockedSet, cleared, 1);
+      const targets = pickBestFishTargets(board, ctx, blockedSet, cleared, 3);
       for (const target of targets) {
         fishFlights.push({
           id: fishId++,
@@ -1113,12 +1244,22 @@ export function expandChainReactions(
         });
         enqueueCell(target.row, target.col);
       }
+    } else if (tile.special === 'coconut-wheel') {
+      const roll = evaluateCoconutWheelRoll(board, { row: r, col: c }, 0, 1, blockedSet, beamId);
+      beamId += roll.beams.length + 1;
+      for (const bm of roll.beams) beams.push(bm);
+      for (const ck of roll.clearedKeys) {
+        if (!cleared.has(ck)) {
+          cleared.add(ck);
+          queue.push(ck);
+        }
+      }
     } else if (tile.special === 'color-bomb') {
       const bestColor = pickSmartColorForBomb(board, ctx, blockedSet);
       for (let rr = 0; rr < rows; rr++) {
         for (let cc = 0; cc < cols; cc++) {
           const t = board[rr][cc];
-          if (t && t.color === bestColor) enqueueCell(rr, cc);
+          if (t && t.color === bestColor && t.special === 'none') enqueueCell(rr, cc);
         }
       }
     }

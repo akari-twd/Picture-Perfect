@@ -162,6 +162,30 @@ function buildCandySvgMarkup(color: CandyColor, special: CandySpecial): string {
     </svg>`;
   }
 
+  if (special === 'coconut-wheel') {
+    // Pink Coconut Wheel with glossy scalloped rim and black licorice spiral center
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+      <defs>
+        <radialGradient id="cw" cx="35%" cy="28%" r="72%">
+          <stop offset="0%" stop-color="#FFD1E8"/>
+          <stop offset="52%" stop-color="#F472B6"/>
+          <stop offset="100%" stop-color="#BE185D"/>
+        </radialGradient>
+        <radialGradient id="cwl" cx="40%" cy="32%" r="68%">
+          <stop offset="0%" stop-color="#4B5563"/>
+          <stop offset="48%" stop-color="#1F2937"/>
+          <stop offset="100%" stop-color="#09090B"/>
+        </radialGradient>
+      </defs>
+      <circle cx="32" cy="32" r="24" fill="url(#cw)" stroke="#831843" stroke-width="2.2"/>
+      <circle cx="32" cy="32" r="19.5" fill="none" stroke="#FFF1F7" stroke-width="2.8" stroke-dasharray="6 4.2" opacity="0.9"/>
+      <circle cx="32" cy="32" r="12.5" fill="url(#cwl)" stroke="#09090B" stroke-width="1.6"/>
+      <path d="M32 32 m-1.5 0 a1.5 1.5 0 1 0 3 0 a3.5 3.5 0 1 0 -7 0 a6 6 0 1 0 12 0 a8.5 8.5 0 1 0 -17 0" fill="none" stroke="#6B7280" stroke-width="1.8" stroke-linecap="round" opacity="0.85"/>
+      <ellipse cx="22" cy="18" rx="7" ry="3.2" transform="rotate(-28 22 18)" fill="#FFFFFF" opacity="0.58"/>
+      <circle cx="17" cy="24" r="1.8" fill="#FFFFFF" opacity="0.55"/>
+    </svg>`;
+  }
+
   const pal = PALETTE[color];
 
   if (special === 'fish') {

@@ -1,6 +1,13 @@
 export type CandyColor = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple';
 
-export type CandySpecial = 'none' | 'striped-h' | 'striped-v' | 'wrapped' | 'fish' | 'color-bomb';
+export type CandySpecial =
+  | 'none'
+  | 'striped-h'
+  | 'striped-v'
+  | 'wrapped'
+  | 'fish'
+  | 'color-bomb'
+  | 'coconut-wheel';
 
 export type CandyDifficulty = 'normal' | 'hard';
 
@@ -22,6 +29,8 @@ export interface CandyTile {
   dropRows?: number;
   /** True right after being created as a special candy */
   justCreated?: boolean;
+  /** True after a Wrapped Candy's first 3×3 blast so it detonates a second time after gravity */
+  wrappedFuse?: boolean;
 }
 
 export interface GridPos {
@@ -69,9 +78,10 @@ export interface CandyProgress {
   hammers: number;
   shuffles: number;
   colorBombs: number;
+  coconutWheels?: number;
 }
 
-export type CandyBoosterType = 'hammer' | 'shuffle' | 'colorBomb';
+export type CandyBoosterType = 'hammer' | 'shuffle' | 'colorBomb' | 'coconutWheel';
 
 export interface FloatingScore {
   id: number;
