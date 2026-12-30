@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Flame, Map, Music, RotateCcw, Settings } from 'lucide-react';
+import { Flame, Home, Map, Music, RotateCcw, Settings } from 'lucide-react';
 import { PUZZLE_LEVELS, TOTAL_LEVELS, getLevelById } from './data/puzzles';
 import {
   CellKey,
@@ -323,6 +323,16 @@ export default function App() {
     },
     [clearTransientFeedback, progress.completedLevels, progress.levelSaves]
   );
+
+  const handleGoHome = useCallback(() => {
+    sound.tap();
+    clearTransientFeedback();
+    setSelectedCell(null);
+    setShowLevelModal(false);
+    setShowSettings(false);
+    setShowHowToPlay(false);
+    setGameState('TITLE_MENU');
+  }, [clearTransientFeedback]);
 
   const handleSelectCell = useCallback(
     (key: CellKey) => {
@@ -1015,6 +1025,16 @@ export default function App() {
         <div className="order-1 flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
+            onClick={handleGoHome}
+            title="Exit to Home"
+            aria-label="Go home"
+            className="w-10 h-10 rounded-2xl bg-white/95 hover:bg-white text-[#2B2524] border-2 border-[#231F20] shadow-[0_3px_0_#231F20] active:translate-y-0.5 flex items-center justify-center transition-all"
+          >
+            <Home className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
             onClick={() => {
               sound.tap();
               setShowLevelModal(true);
@@ -1031,7 +1051,7 @@ export default function App() {
             onClick={() => startLevel(level.id, true)}
             title="Restart this level"
             aria-label="Restart level"
-            className="w-10 h-10 rounded-2xl bg-white/90 hover:bg-white text-[#496275] hover:text-[#231F20] border-2 border-[#C2D8E6] shadow-[0_2px_0_rgba(148,184,209,0.4)] flex items-center justify-center transition-colors"
+            className="hidden sm:flex w-10 h-10 rounded-2xl bg-white/90 hover:bg-white text-[#496275] hover:text-[#231F20] border-2 border-[#C2D8E6] shadow-[0_2px_0_rgba(148,184,209,0.4)] items-center justify-center transition-colors"
           >
             <RotateCcw className="w-4 h-4" />
           </button>
@@ -1207,6 +1227,7 @@ export default function App() {
           }}
           onOpenHowToPlay={() => setShowHowToPlay(true)}
           onRestartLevel={() => startLevel(level.id, true)}
+          onGoHome={handleGoHome}
           onClose={() => setShowSettings(false)}
         />
       )}
@@ -1226,6 +1247,7 @@ export default function App() {
             setGameState('PLAYING');
             setShowLevelModal(true);
           }}
+          onGoHome={handleGoHome}
         />
       )}
 
@@ -1235,6 +1257,7 @@ export default function App() {
           refillCost={REFILL_COST}
           onRefillWithCoins={handleRefillHearts}
           onRestartLevel={() => startLevel(level.id, true)}
+          onGoHome={handleGoHome}
         />
       )}
     </div>

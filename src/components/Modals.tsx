@@ -14,6 +14,8 @@ import {
   Music,
   ChevronDown,
   ChevronUp,
+  Home,
+  LogOut,
 } from 'lucide-react';
 import { PlayerProgress, PuzzleLevel, ScenarioTheme } from '../types/game';
 import { CoinIcon, HeartIcon, LiveRocketPortrait, PadlockIcon } from './GameIcons';
@@ -372,6 +374,7 @@ interface SettingsModalProps {
   onSelectPreviewTrack: (trackId: MusicTrackId | null) => void;
   onOpenHowToPlay: () => void;
   onRestartLevel?: () => void;
+  onGoHome?: () => void;
   onClose: () => void;
 }
 
@@ -387,6 +390,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onSelectPreviewTrack,
   onOpenHowToPlay,
   onRestartLevel,
+  onGoHome,
   onClose,
 }) => {
   const [showTracks, setShowTracks] = useState(false);
@@ -669,6 +673,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </button>
             )}
 
+            {onGoHome && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onGoHome();
+                }}
+                className="w-full py-2.5 px-3 rounded-xl bg-[#FEF2F2] hover:bg-[#FEE2E2] text-[#B91C1C] font-display font-bold text-[14.5px] border-2 border-[#FCA5A5] inline-flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+                Exit to Home
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onClose}
@@ -743,6 +761,7 @@ interface VictoryModalProps {
   onNextLevel: () => void;
   onReplay: () => void;
   onOpenLevels: () => void;
+  onGoHome: () => void;
 }
 
 export const VictoryModal: React.FC<VictoryModalProps> = ({
@@ -754,6 +773,7 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
   onNextLevel,
   onReplay,
   onOpenLevels,
+  onGoHome,
 }) => (
   <div className="fixed inset-0 z-50 bg-[#1B2630]/60 backdrop-blur-[2px] flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
     <div className="w-full max-w-[460px] rounded-3xl bg-white border-[3px] border-[#231F20] shadow-[0_10px_0_rgba(0,0,0,0.25)] p-6 sm:p-7 text-center animate-pop-in">
@@ -815,20 +835,28 @@ export const VictoryModal: React.FC<VictoryModalProps> = ({
           </button>
         )}
 
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
             onClick={onReplay}
-            className="py-2.5 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#2B2524] font-display font-bold text-[14px] border-2 border-[#CBD5E1] transition-colors"
+            className="py-2.5 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#2B2524] font-display font-bold text-[13.5px] border-2 border-[#CBD5E1] transition-colors"
           >
-            Play Again
+            Replay
           </button>
           <button
             type="button"
             onClick={onOpenLevels}
-            className="py-2.5 rounded-xl bg-[#FDF7DF] hover:bg-[#F7EBBF] text-[#3B2E1E] font-display font-bold text-[14px] border-2 border-[#C8A858] transition-colors"
+            className="py-2.5 rounded-xl bg-[#FDF7DF] hover:bg-[#F7EBBF] text-[#3B2E1E] font-display font-bold text-[13.5px] border-2 border-[#C8A858] transition-colors"
           >
             Levels
+          </button>
+          <button
+            type="button"
+            onClick={onGoHome}
+            className="py-2.5 rounded-xl bg-[#EEF5F9] hover:bg-[#DCEAF2] text-[#2B2524] font-display font-bold text-[13.5px] border-2 border-[#CBDCE7] inline-flex items-center justify-center gap-1 transition-colors"
+          >
+            <Home className="w-3.5 h-3.5" />
+            Home
           </button>
         </div>
       </div>
@@ -841,6 +869,7 @@ interface OutOfHeartsModalProps {
   refillCost: number;
   onRefillWithCoins: () => void;
   onRestartLevel: () => void;
+  onGoHome: () => void;
 }
 
 export const OutOfHeartsModal: React.FC<OutOfHeartsModalProps> = ({
@@ -848,6 +877,7 @@ export const OutOfHeartsModal: React.FC<OutOfHeartsModalProps> = ({
   refillCost,
   onRefillWithCoins,
   onRestartLevel,
+  onGoHome,
 }) => {
   const canAfford = coins >= refillCost;
   return (
@@ -884,6 +914,15 @@ export const OutOfHeartsModal: React.FC<OutOfHeartsModalProps> = ({
           >
             <RotateCcw className="w-4 h-4" />
             Restart Level (Free)
+          </button>
+
+          <button
+            type="button"
+            onClick={onGoHome}
+            className="w-full py-2.5 rounded-2xl bg-white hover:bg-[#F8FAFC] text-[#496275] font-display font-bold text-[14.5px] border-2 border-[#DCE8F0] inline-flex items-center justify-center gap-1.5 transition-colors"
+          >
+            <Home className="w-4 h-4" />
+            Exit to Home
           </button>
         </div>
       </div>
