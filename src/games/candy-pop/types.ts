@@ -1,6 +1,6 @@
 export type CandyColor = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple';
 
-export type CandySpecial = 'none' | 'striped-h' | 'striped-v' | 'wrapped' | 'color-bomb';
+export type CandySpecial = 'none' | 'striped-h' | 'striped-v' | 'wrapped' | 'fish' | 'color-bomb';
 
 export interface CandyTile {
   id: number;
@@ -67,4 +67,14 @@ export interface LineBeam {
   orientation: 'h' | 'v';
   index: number;
   color: CandyColor;
+}
+
+export interface FishFlight {
+  id: number;
+  fromRow: number;
+  fromCol: number;
+  toRow: number;
+  toCol: number;
+  color: CandyColor;
+  payload?: 'none' | 'striped' | 'wrapped';
 }

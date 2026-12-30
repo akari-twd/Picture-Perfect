@@ -111,6 +111,79 @@ export const CandySprite: React.FC<CandySpriteProps> = ({
 
   const pal = palette[color];
 
+  if (special === 'fish') {
+    return (
+      <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+        <defs>
+          <linearGradient id={gradId} x1="18%" y1="12%" x2="84%" y2="88%">
+            <stop offset="0%" stopColor={pal.light} />
+            <stop offset="45%" stopColor={pal.main} />
+            <stop offset="100%" stopColor={pal.dark} />
+          </linearGradient>
+        </defs>
+        {/* Dorsal & bottom fins */}
+        <path
+          d="M27 18 C31 9 40 9 41 19 Z"
+          fill={pal.light}
+          stroke="#231F20"
+          strokeWidth="2.6"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M29 45 C32 53 39 53 40 44 Z"
+          fill={pal.dark}
+          stroke="#231F20"
+          strokeWidth="2.6"
+          strokeLinejoin="round"
+        />
+        {/* Swept tail fin */}
+        <path
+          d="M21 32 L8 19 C6 25 6 39 8 45 L21 32 Z"
+          fill={`url(#${gradId})`}
+          stroke="#231F20"
+          strokeWidth="3"
+          strokeLinejoin="round"
+        />
+        {/* Plump gummy fish body */}
+        <path
+          d="M17 32 C20 17 44 15 55 29 C57 31.5 57 33.5 55 35 C44 49 20 47 17 32 Z"
+          fill={`url(#${gradId})`}
+          stroke="#231F20"
+          strokeWidth="3.1"
+          strokeLinejoin="round"
+        />
+        {/* Glossy sugar highlight & scale curves */}
+        <ellipse
+          cx="35"
+          cy="24.5"
+          rx="8"
+          ry="3.2"
+          transform="rotate(-8 35 24.5)"
+          fill="#FFFFFF"
+          opacity="0.62"
+        />
+        <path
+          d="M27 29 C30 31.5 30 34.5 27 37 M34 29.5 C37 32 37 35 34 37.5"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          opacity="0.7"
+        />
+        {/* Cute eye & smile */}
+        <circle cx="45.5" cy="29.5" r="3.6" fill="#FFFFFF" stroke="#231F20" strokeWidth="1.6" />
+        <circle cx="46.4" cy="29.5" r="1.7" fill="#231F20" />
+        <path
+          d="M48 36.5 Q51.5 36.5 53.5 34.5"
+          fill="none"
+          stroke="#231F20"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
       <defs>

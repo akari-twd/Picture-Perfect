@@ -17,6 +17,7 @@ import {
   CandyColor,
   CandyLevelConfig,
   CandyProgress,
+  FishFlight,
   FloatingScore,
   GridPos,
   LineBeam,
@@ -35,6 +36,7 @@ import {
   applyGravityAndRefill,
   cloneBoard,
   createCandyTile,
+  evaluateSingleSpecialActivation,
   evaluateSpecialSwap,
   expandChainReactions,
   findAnyValidMove,
@@ -118,6 +120,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
   const [clearingKeys, setClearingKeys] = useState<Set<string>>(new Set());
   const [hintPair, setHintPair] = useState<Set<string>>(new Set());
   const [beams, setBeams] = useState<LineBeam[]>([]);
+  const [fishFlights, setFishFlights] = useState<FishFlight[]>([]);
   const [floatingScores, setFloatingScores] = useState<FloatingScore[]>([]);
   const [callout, setCallout] = useState<string | null>(null);
   const [hammerArmed, setHammerArmed] = useState<boolean>(false);
@@ -134,8 +137,11 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
   // Refs for cancellation-safe async animations and drag/swipe gestures
   const runTokenRef = useRef<number>(0);
   const beamIdRef = useRef<number>(1);
+  const fishIdRef = useRef<number>(1);
   const floatIdRef = useRef<number>(1);
+  const boardGridRef = useRef<HTMLDivElement | null>(null);
   const dragOriginRef = useRef<{ row: number; col: number; x: number; y: number } | null>(null);
+  const didSwipeRef = useRef<boolean>(false);
   const scoreRef = useRef<number>(0);
   const collectedRef = useRef<Partial<Record<CandyColor, number>>>({});
   const frostingRef = useRef<Record<string, number>>({ ...level.frosting });
@@ -183,6 +189,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
     setClearingKeys(new Set());
     setHintPair(new Set());
     setBeams([]);
+    setFishFlights([]);
     setFloatingScores([]);
     setCallout(null);
     setHammerArmed(false);
@@ -322,6 +329,8 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
       initialSpecialClear: {
         clearedKeys: Set<string>;
         beams: LineBeam[];
+        fishFlights: FishFlight[];
+        alreadyTriggeredKeys?: Set<string>;
         label: string;
         bonusPoints: number;
         focusPos: GridPos;
@@ -336,19 +345,25 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
       let comboStep = 0;
       let pendingPreferred = preferredSpawns;
 
-      // Step 0: If the swap itself was a direct special combo (e.g. Color Bomb + Candy or Striped + Wrapped)
+      // Step 0: Direct special activation (tap on special) or direct special+special combo swap
       if (initialSpecialClear) {
         comboStep = 1;
         const expanded = expandChainReactions(
           currBoard,
           initialSpecialClear.clearedKeys,
+          { level, frosting: currFrosting, collected: currCollected },
           blockedSet,
-          beamIdRef.current
+          beamIdRef.current,
+          fishIdRef.current,
+          initialSpecialClear.alreadyTriggeredKeys
         );
         beamIdRef.current += expanded.beams.length + initialSpecialClear.beams.length + 1;
+        fishIdRef.current += expanded.fishFlights.length + initialSpecialClear.fishFlights.length + 1;
         const allBeams = [...initialSpecialClear.beams, ...expanded.beams];
+        const allFlights = [...initialSpecialClear.fishFlights, ...expanded.fishFlights];
 
         sound.candySpecial();
+        if (allFlights.length > 0) setFishFlights(allFlights);
         if (allBeams.length > 0) setBeams(allBeams);
         setClearingKeys(expanded.clearedKeys);
         triggerCallout(initialSpecialClear.label);
@@ -386,7 +401,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
           '#D97706'
         );
 
-        await sleep(260);
+        await sleep(allFlights.length > 0 ? 430 : 260);
         if (runTokenRef.current !== token) return;
 
         for (const key of expanded.clearedKeys) {
@@ -395,6 +410,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
         }
         setClearingKeys(new Set());
         setBeams([]);
+        setFishFlights([]);
 
         currBoard = applyGravityAndRefill(currBoard, level);
         setBoard(currBoard);
@@ -413,9 +429,8 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
 
         comboStep += 1;
         const baseCleared = new Set<string>();
-        const spawns: Array<{ pos: GridPos; color: CandyColor; special: CandyTileSpecial }> = [];
-
-        type CandyTileSpecial = 'striped-h' | 'striped-v' | 'wrapped' | 'color-bomb';
+        type SpawnableSpecial = 'striped-h' | 'striped-v' | 'wrapped' | 'fish' | 'color-bomb';
+        const spawns: Array<{ pos: GridPos; color: CandyColor; special: SpawnableSpecial }> = [];
 
         for (const g of groups) {
           for (const p of g.positions) {
@@ -425,22 +440,34 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
             spawns.push({
               pos: g.spawnPos,
               color: g.color,
-              special: g.spawnSpecial as CandyTileSpecial,
+              special: g.spawnSpecial as SpawnableSpecial,
             });
           }
         }
 
-        // Trigger any existing special candies caught inside this match!
-        const expanded = expandChainReactions(currBoard, baseCleared, blockedSet, beamIdRef.current);
+        // Trigger any existing special candies caught inside this match (including Candy Fish!)
+        const expanded = expandChainReactions(
+          currBoard,
+          baseCleared,
+          { level, frosting: currFrosting, collected: currCollected },
+          blockedSet,
+          beamIdRef.current,
+          fishIdRef.current
+        );
         beamIdRef.current += expanded.beams.length + 1;
+        fishIdRef.current += expanded.fishFlights.length + 1;
 
-        const hasSpecialBlast = expanded.beams.length > 0 || expanded.clearedKeys.size > baseCleared.size;
+        const hasSpecialBlast =
+          expanded.beams.length > 0 ||
+          expanded.fishFlights.length > 0 ||
+          expanded.clearedKeys.size > baseCleared.size;
         if (hasSpecialBlast || spawns.length > 0) {
           sound.candySpecial();
         } else {
           sound.candyPop(comboStep);
         }
 
+        if (expanded.fishFlights.length > 0) setFishFlights(expanded.fishFlights);
         if (expanded.beams.length > 0) setBeams(expanded.beams);
         setClearingKeys(expanded.clearedKeys);
 
@@ -451,6 +478,8 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
           triggerCallout('Color Bomb!');
         } else if (spawns.some((s) => s.special === 'wrapped')) {
           triggerCallout('Wrapped Candy!');
+        } else if (spawns.some((s) => s.special === 'fish')) {
+          triggerCallout('Candy Fish!');
         } else if (spawns.some((s) => s.special === 'striped-h' || s.special === 'striped-v')) {
           triggerCallout('Striped Candy!');
         }
@@ -493,7 +522,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
           addFloatingScore(centerR, centerC, `+${gained}`, accent);
         }
 
-        await sleep(230);
+        await sleep(expanded.fishFlights.length > 0 ? 420 : 230);
         if (runTokenRef.current !== token) return;
 
         // Clear matched cells, then place newly earned special candies
@@ -507,6 +536,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
 
         setClearingKeys(new Set());
         setBeams([]);
+        setFishFlights([]);
 
         currBoard = applyGravityAndRefill(currBoard, level);
         setBoard(currBoard);
@@ -518,6 +548,56 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
       await finalizeTurn(currBoard, nextMoves, token);
     },
     [addFloatingScore, blockedSet, finalizeTurn, level, triggerCallout]
+  );
+
+  // Direct tap/click activation on any Special Candy (Striped, Wrapped, Candy Fish, or Color Bomb)!
+  const activateSpecialAt = useCallback(
+    async (pos: GridPos) => {
+      if (isBusy || phase !== 'PLAYING') return;
+      const key = posKey(pos.row, pos.col);
+      if (blockedSet.has(key)) return;
+      const tile = board[pos.row]?.[pos.col];
+      if (!tile || tile.special === 'none') return;
+
+      const blast = evaluateSingleSpecialActivation(
+        board,
+        pos,
+        { level, frosting: frostingRef.current, collected: collectedRef.current },
+        blockedSet,
+        beamIdRef.current,
+        fishIdRef.current
+      );
+      if (!blast) return;
+
+      beamIdRef.current += blast.beams.length + 1;
+      fishIdRef.current += blast.fishFlights.length + 1;
+
+      const token = ++runTokenRef.current;
+      setSelectedPos(null);
+      setHintPair(new Set());
+      setIsBusy(true);
+
+      const nextMoves = Math.max(0, movesRef.current - 1);
+      setMovesLeft(nextMoves);
+      movesRef.current = nextMoves;
+
+      await runCascadeLoop(
+        board,
+        [],
+        {
+          clearedKeys: blast.clearedKeys,
+          beams: blast.beams,
+          fishFlights: blast.fishFlights,
+          alreadyTriggeredKeys: new Set([key]),
+          label: blast.label,
+          bonusPoints: blast.bonusPoints,
+          focusPos: pos,
+        },
+        nextMoves,
+        token
+      );
+    },
+    [blockedSet, board, isBusy, level, phase, runCascadeLoop]
   );
 
   const attemptSwap = useCallback(
@@ -559,15 +639,26 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
       if (runTokenRef.current !== token) return;
 
       // Check for direct special combo swap first
-      const specialSwap = evaluateSpecialSwap(swapped, a, b, blockedSet, beamIdRef.current);
+      const specialSwap = evaluateSpecialSwap(
+        swapped,
+        a,
+        b,
+        { level, frosting: frostingRef.current, collected: collectedRef.current },
+        blockedSet,
+        beamIdRef.current,
+        fishIdRef.current
+      );
       if (specialSwap) {
         beamIdRef.current += specialSwap.beams.length + 1;
+        fishIdRef.current += specialSwap.fishFlights.length + 1;
         await runCascadeLoop(
           swapped,
           [a, b],
           {
             clearedKeys: specialSwap.clearedKeys,
             beams: specialSwap.beams,
+            fishFlights: specialSwap.fishFlights,
+            alreadyTriggeredKeys: new Set([posKey(a.row, a.col), posKey(b.row, b.col)]),
             label: specialSwap.label,
             bonusPoints: specialSwap.bonusPoints,
             focusPos: b,
@@ -580,7 +671,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
 
       await runCascadeLoop(swapped, [a, b], null, nextMoves, token);
     },
-    [blockedSet, board, isBusy, phase, runCascadeLoop]
+    [blockedSet, board, isBusy, level, phase, runCascadeLoop]
   );
 
   // Lollipop Hammer smash on a single tile (no move spent!)
@@ -609,6 +700,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
         {
           clearedKeys: new Set([key]),
           beams: [],
+          fishFlights: [],
           label: 'Hammer Smash!',
           bonusPoints: 120,
           focusPos: pos,
@@ -715,6 +807,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
       return;
     }
 
+    didSwipeRef.current = false;
     dragOriginRef.current = { row: r, col: c, x: e.clientX, y: e.clientY };
   };
 
@@ -729,6 +822,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
     if (Math.abs(dx) < threshold && Math.abs(dy) < threshold) return;
 
     dragOriginRef.current = null;
+    didSwipeRef.current = true;
     let targetRow = origin.row;
     let targetCol = origin.col;
     if (Math.abs(dx) > Math.abs(dy)) {
@@ -748,12 +842,22 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
   };
 
   const handleCellClick = (r: number, c: number) => {
+    if (didSwipeRef.current) {
+      didSwipeRef.current = false;
+      return;
+    }
     if (isBusy || phase !== 'PLAYING' || hammerArmed) return;
-    if (blockedSet.has(posKey(r, c)) || !board[r]?.[c]) return;
+    const tile = board[r]?.[c];
+    if (blockedSet.has(posKey(r, c)) || !tile) return;
 
     dragOriginRef.current = null;
 
     if (!selectedPos) {
+      // Clicking/tapping a special candy activates it directly! (Swipe/drag to combine with neighbors!)
+      if (tile.special !== 'none') {
+        void activateSpecialAt({ row: r, col: c });
+        return;
+      }
       sound.tap();
       setSelectedPos({ row: r, col: c });
       return;
@@ -766,6 +870,8 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
 
     if (isAdjacent(selectedPos, { row: r, col: c })) {
       void attemptSwap(selectedPos, { row: r, col: c });
+    } else if (tile.special !== 'none') {
+      void activateSpecialAt({ row: r, col: c });
     } else {
       sound.tap();
       setSelectedPos({ row: r, col: c });
@@ -1165,6 +1271,9 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
           <div className="rounded-2xl bg-white/90 border-2 border-[#231F20]/20 px-4 py-3 text-[12px] font-bold text-[#4B5563] space-y-1.5">
             <p className="font-display font-bold text-[13px] text-[#2B2524]">Special Candies</p>
             <p>
+              <strong className="text-[#0284C7]">2×2 Square:</strong> Candy Fish (swims to what you need most!)
+            </p>
+            <p>
               <strong className="text-[#BE123C]">Match 4:</strong> Striped Candy (clears a full line)
             </p>
             <p>
@@ -1173,7 +1282,9 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
             <p>
               <strong className="text-[#7E22CE]">Match 5:</strong> Color Bomb (clears an entire color)
             </p>
-            <p className="text-[#0F766E]">Swap any two specials together for a Mega Combo!</p>
+            <p className="text-[#0F766E]">
+              Tap any Special Candy to activate it, or swipe two specials together!
+            </p>
           </div>
         </aside>
 
@@ -1196,6 +1307,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
           {/* Board Frame */}
           <div className="relative w-full max-w-[min(94vw,530px)] aspect-square rounded-3xl bg-[#FFE4EE] border-[3.5px] border-[#231F20] shadow-[0_8px_0_rgba(35,31,32,0.18)] p-2 sm:p-3 select-none touch-none">
             <div
+              ref={boardGridRef}
               className="relative w-full h-full grid gap-1 sm:gap-1.5"
               style={{
                 gridTemplateColumns: `repeat(${level.cols}, minmax(0, 1fr))`,
@@ -1322,6 +1434,38 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
                   />
                 )
               )}
+
+              {/* Animated Candy Fish Flying to Priority Targets */}
+              {fishFlights.map((flight) => {
+                const gridW = boardGridRef.current?.clientWidth ?? 400;
+                const gridH = boardGridRef.current?.clientHeight ?? 400;
+                const dxPx = ((flight.toCol - flight.fromCol) / level.cols) * gridW;
+                const dyPx = ((flight.toRow - flight.fromRow) / level.rows) * gridH;
+                const angleDeg = Math.round((Math.atan2(dyPx, dxPx) * 180) / Math.PI);
+
+                return (
+                  <div
+                    key={flight.id}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute z-30 w-[14%] h-[14%] animate-candy-fish"
+                    style={
+                      {
+                        left: `${((flight.fromCol + 0.5) / level.cols) * 100}%`,
+                        top: `${((flight.fromRow + 0.5) / level.rows) * 100}%`,
+                        '--fish-dx': `${dxPx}px`,
+                        '--fish-dy': `${dyPx}px`,
+                        '--fish-rot': `${angleDeg}deg`,
+                      } as React.CSSProperties
+                    }
+                  >
+                    <CandySprite
+                      color={flight.color}
+                      special="fish"
+                      className="w-full h-full drop-shadow-[0_4px_6px_rgba(35,31,32,0.35)]"
+                    />
+                  </div>
+                );
+              })}
 
               {/* Floating Score Popups */}
               {floatingScores.map((fs) => (

@@ -1,4 +1,12 @@
-import { CandyColor, CandyLevelConfig, CandySpecial, CandyTile, GridPos, LineBeam } from './types';
+import {
+  CandyColor,
+  CandyLevelConfig,
+  CandySpecial,
+  CandyTile,
+  FishFlight,
+  GridPos,
+  LineBeam,
+} from './types';
 
 let nextTileId = 1;
 
@@ -8,6 +16,12 @@ export function allocateTileId(): number {
 }
 
 export type CandyBoard = Array<Array<CandyTile | null>>;
+
+export interface TargetContext {
+  level: CandyLevelConfig;
+  frosting: Record<string, number>;
+  collected: Partial<Record<CandyColor, number>>;
+}
 
 export function posKey(r: number, c: number): string {
   return `${r},${c}`;
@@ -40,6 +54,119 @@ export function createCandyTile(
   };
 }
 
+/**
+ * Smart Candy Fish targeting: ranks every cell on the board by what the player needs MOST right now!
+ * Priority order:
+ *   1. Double-layer frosting tiles (highest priority)
+ *   2. Single-layer frosting tiles
+ *   3. Candies whose color is still needed for an unfinished Candy Order goal
+ *   4. Special candies (to spark bonus chain reactions)
+ *   5. Any remaining normal candy on the board
+ */
+export function pickBestFishTargets(
+  board: CandyBoard,
+  ctx: TargetContext,
+  blockedSet: Set<string>,
+  excludeKeys: Set<string>,
+  count = 1
+): GridPos[] {
+  const rows = board.length;
+  const cols = board[0]?.length ?? 0;
+
+  const neededColors = new Map<CandyColor, number>();
+  for (const goal of ctx.level.goals) {
+    if (goal.type === 'collect') {
+      const rem = goal.target - (ctx.collected[goal.color] ?? 0);
+      if (rem > 0) {
+        neededColors.set(goal.color, rem);
+      }
+    }
+  }
+
+  const scored: Array<{ pos: GridPos; score: number }> = [];
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const key = posKey(r, c);
+      if (blockedSet.has(key) || excludeKeys.has(key)) continue;
+      const tile = board[r][c];
+      if (!tile) continue;
+
+      let priority = 20 + Math.random() * 15;
+      const frostLayers = ctx.frosting[key] ?? 0;
+
+      if (frostLayers >= 2) {
+        priority += 1100;
+      } else if (frostLayers === 1) {
+        priority += 850;
+      }
+
+      if (tile.special !== 'color-bomb') {
+        const remForColor = neededColors.get(tile.color) ?? 0;
+        if (remForColor > 0) {
+          priority += 520 + Math.min(100, remForColor * 3);
+        }
+      }
+
+      if (tile.special !== 'none') {
+        priority += 210;
+      }
+
+      scored.push({ pos: { row: r, col: c }, score: priority });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, count).map((entry) => entry.pos);
+}
+
+/**
+ * Picks the smartest color for a directly-clicked Color Bomb to wipe
+ * (prefers an unfinished Candy Order color, then a color sitting on frosting, then the most plentiful).
+ */
+export function pickSmartColorForBomb(
+  board: CandyBoard,
+  ctx: TargetContext,
+  blockedSet: Set<string>
+): CandyColor {
+  const rows = board.length;
+  const cols = board[0]?.length ?? 0;
+
+  const neededColors = new Set<CandyColor>();
+  for (const goal of ctx.level.goals) {
+    if (goal.type === 'collect' && (ctx.collected[goal.color] ?? 0) < goal.target) {
+      neededColors.add(goal.color);
+    }
+  }
+
+  const scores: Partial<Record<CandyColor, number>> = {};
+  let bestColor: CandyColor = ctx.level.colors[0] ?? 'red';
+  let bestScore = -1;
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const key = posKey(r, c);
+      if (blockedSet.has(key)) continue;
+      const tile = board[r][c];
+      if (!tile || tile.special === 'color-bomb') continue;
+
+      let add = 10;
+      if (neededColors.has(tile.color)) add += 45;
+      if ((ctx.frosting[key] ?? 0) > 0) add += 35;
+      if (tile.special !== 'none') add += 18;
+
+      const nextScore = (scores[tile.color] ?? 0) + add;
+      scores[tile.color] = nextScore;
+      if (nextScore > bestScore) {
+        bestScore = nextScore;
+        bestColor = tile.color;
+      }
+    }
+  }
+
+  return bestColor;
+}
+
 export interface MatchGroup {
   positions: GridPos[];
   color: CandyColor;
@@ -47,15 +174,19 @@ export interface MatchGroup {
   spawnSpecial: CandySpecial;
 }
 
-interface RawRun {
-  orientation: 'h' | 'v';
+interface RawShape {
+  kind: 'h' | 'v' | 'square';
   color: CandyColor;
   positions: GridPos[];
 }
 
 /**
- * Finds all 3+ horizontal and vertical runs, merges intersecting runs of the same color,
- * and decides which special candy (striped-h, striped-v, wrapped, color-bomb) should spawn.
+ * Finds all 3+ horizontal runs, 3+ vertical runs, AND 2×2 squares of the same color!
+ * Merges overlapping shapes of the same color and decides the resulting special candy:
+ *   - 5+ in a line          => color-bomb
+ *   - Intersecting H+V 3+   => wrapped
+ *   - 2×2 square            => fish (Candy Fish that seeks what you need most!)
+ *   - 4 in a straight line  => striped-h / striped-v
  */
 export function findMatchGroups(
   board: CandyBoard,
@@ -63,9 +194,9 @@ export function findMatchGroups(
 ): MatchGroup[] {
   const rows = board.length;
   const cols = board[0]?.length ?? 0;
-  const runs: RawRun[] = [];
+  const shapes: RawShape[] = [];
 
-  // Horizontal runs
+  // 1. Horizontal runs (3+)
   for (let r = 0; r < rows; r++) {
     let c = 0;
     while (c < cols) {
@@ -86,13 +217,13 @@ export function findMatchGroups(
       if (end - c >= 3) {
         const positions: GridPos[] = [];
         for (let k = c; k < end; k++) positions.push({ row: r, col: k });
-        runs.push({ orientation: 'h', color: tile.color, positions });
+        shapes.push({ kind: 'h', color: tile.color, positions });
       }
       c = end;
     }
   }
 
-  // Vertical runs
+  // 2. Vertical runs (3+)
   for (let c = 0; c < cols; c++) {
     let r = 0;
     while (r < rows) {
@@ -113,21 +244,54 @@ export function findMatchGroups(
       if (end - r >= 3) {
         const positions: GridPos[] = [];
         for (let k = r; k < end; k++) positions.push({ row: k, col: c });
-        runs.push({ orientation: 'v', color: tile.color, positions });
+        shapes.push({ kind: 'v', color: tile.color, positions });
       }
       r = end;
     }
   }
 
-  if (runs.length === 0) return [];
+  // 3. 2×2 squares (creates a Candy Fish!)
+  for (let r = 0; r < rows - 1; r++) {
+    for (let c = 0; c < cols - 1; c++) {
+      const a = board[r][c];
+      const b = board[r][c + 1];
+      const d = board[r + 1][c];
+      const e = board[r + 1][c + 1];
+      if (
+        a &&
+        b &&
+        d &&
+        e &&
+        a.special !== 'color-bomb' &&
+        b.special !== 'color-bomb' &&
+        d.special !== 'color-bomb' &&
+        e.special !== 'color-bomb' &&
+        a.color === b.color &&
+        a.color === d.color &&
+        a.color === e.color
+      ) {
+        shapes.push({
+          kind: 'square',
+          color: a.color,
+          positions: [
+            { row: r, col: c },
+            { row: r, col: c + 1 },
+            { row: r + 1, col: c },
+            { row: r + 1, col: c + 1 },
+          ],
+        });
+      }
+    }
+  }
 
-  // Group intersecting runs of the same color via BFS
-  const visited = new Array(runs.length).fill(false);
+  if (shapes.length === 0) return [];
+
+  // Group overlapping shapes of the same color via BFS
+  const visited = new Array(shapes.length).fill(false);
   const groups: MatchGroup[] = [];
+  const shapeSets = shapes.map((s) => new Set(s.positions.map((p) => posKey(p.row, p.col))));
 
-  const runSets = runs.map((run) => new Set(run.positions.map((p) => posKey(p.row, p.col))));
-
-  for (let i = 0; i < runs.length; i++) {
+  for (let i = 0; i < shapes.length; i++) {
     if (visited[i]) continue;
     visited[i] = true;
     const queue = [i];
@@ -135,11 +299,11 @@ export function findMatchGroups(
 
     while (queue.length > 0) {
       const curr = queue.shift()!;
-      for (let j = 0; j < runs.length; j++) {
-        if (visited[j] || runs[j].color !== runs[curr].color) continue;
+      for (let j = 0; j < shapes.length; j++) {
+        if (visited[j] || shapes[j].color !== shapes[curr].color) continue;
         let overlaps = false;
-        for (const key of runSets[curr]) {
-          if (runSets[j].has(key)) {
+        for (const key of shapeSets[curr]) {
+          if (shapeSets[j].has(key)) {
             overlaps = true;
             break;
           }
@@ -155,18 +319,29 @@ export function findMatchGroups(
     const uniquePosMap = new Map<string, GridPos>();
     let hasH = false;
     let hasV = false;
+    let hasSquare = false;
     let maxLineLen = 0;
     let maxLineOrientation: 'h' | 'v' = 'h';
 
     for (const idx of component) {
-      const run = runs[idx];
-      if (run.orientation === 'h') hasH = true;
-      if (run.orientation === 'v') hasV = true;
-      if (run.positions.length > maxLineLen) {
-        maxLineLen = run.positions.length;
-        maxLineOrientation = run.orientation;
+      const s = shapes[idx];
+      if (s.kind === 'h') {
+        hasH = true;
+        if (s.positions.length > maxLineLen) {
+          maxLineLen = s.positions.length;
+          maxLineOrientation = 'h';
+        }
+      } else if (s.kind === 'v') {
+        hasV = true;
+        if (s.positions.length > maxLineLen) {
+          maxLineLen = s.positions.length;
+          maxLineOrientation = 'v';
+        }
+      } else if (s.kind === 'square') {
+        hasSquare = true;
       }
-      for (const p of run.positions) {
+
+      for (const p of s.positions) {
         uniquePosMap.set(posKey(p.row, p.col), p);
       }
     }
@@ -177,21 +352,21 @@ export function findMatchGroups(
       spawnSpecial = 'color-bomb';
     } else if (hasH && hasV) {
       spawnSpecial = 'wrapped';
+    } else if (hasSquare) {
+      spawnSpecial = 'fish';
     } else if (maxLineLen === 4) {
-      // Classic Candy Crush feel: 4-in-a-row horizontal creates a vertical/horizontal stripe
       spawnSpecial = maxLineOrientation === 'h' ? 'striped-v' : 'striped-h';
     }
 
     let spawnPos: GridPos | null = null;
     if (spawnSpecial !== 'none') {
-      // Prefer whichever swapped tile belongs to this match
       const preferred = preferredPositions.find((pp) => uniquePosMap.has(posKey(pp.row, pp.col)));
       spawnPos = preferred ?? positions[Math.floor(positions.length / 2)];
     }
 
     groups.push({
       positions,
-      color: runs[component[0]].color,
+      color: shapes[component[0]].color,
       spawnPos,
       spawnSpecial,
     });
@@ -201,7 +376,7 @@ export function findMatchGroups(
 }
 
 /**
- * Checks if swapping a and b is a legal move (either triggers a special combo or creates a 3+ match).
+ * Checks if swapping a and b is a legal move (special combo OR 3+ line OR 2×2 square).
  */
 export function isValidSwap(
   board: CandyBoard,
@@ -215,12 +390,10 @@ export function isValidSwap(
   const tileB = board[b.row]?.[b.col];
   if (!tileA || !tileB) return false;
 
-  // Swapping a Color Bomb with ANY candy is always valid!
   if (tileA.special === 'color-bomb' || tileB.special === 'color-bomb') {
     return true;
   }
 
-  // Swapping ANY two special candies (Striped/Wrapped) triggers a super combo!
   if (tileA.special !== 'none' && tileB.special !== 'none') {
     return true;
   }
@@ -241,7 +414,7 @@ export function findAnyValidMove(
   const rows = board.length;
   const cols = board[0]?.length ?? 0;
 
-  // First prefer special combos for great hints
+  // Prefer special combos first
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const a = { row: r, col: c };
@@ -276,13 +449,14 @@ export function findAnyValidMove(
 }
 
 /**
- * Generates an opening board with zero pre-existing matches and at least one guaranteed valid move.
+ * Generates an opening board with zero pre-existing matches (including 2×2 squares!)
+ * and at least one guaranteed valid move.
  */
 export function generateInitialBoard(level: CandyLevelConfig): CandyBoard {
   const blockedSet = new Set(level.blocked);
   const { rows, cols, colors } = level;
 
-  for (let attempt = 0; attempt < 40; attempt++) {
+  for (let attempt = 0; attempt < 50; attempt++) {
     const board: CandyBoard = Array.from({ length: rows }, () =>
       Array.from({ length: cols }, () => null)
     );
@@ -292,6 +466,7 @@ export function generateInitialBoard(level: CandyLevelConfig): CandyBoard {
         if (blockedSet.has(posKey(r, c))) continue;
 
         const forbidden = new Set<CandyColor>();
+        // Prevent horizontal 3-in-a-row
         if (
           c >= 2 &&
           board[r][c - 1] &&
@@ -300,11 +475,24 @@ export function generateInitialBoard(level: CandyLevelConfig): CandyBoard {
         ) {
           forbidden.add(board[r][c - 1]!.color);
         }
+        // Prevent vertical 3-in-a-row
         if (
           r >= 2 &&
           board[r - 1][c] &&
           board[r - 2][c] &&
           board[r - 1][c]!.color === board[r - 2][c]!.color
+        ) {
+          forbidden.add(board[r - 1][c]!.color);
+        }
+        // Prevent initial 2×2 square
+        if (
+          r >= 1 &&
+          c >= 1 &&
+          board[r - 1][c] &&
+          board[r][c - 1] &&
+          board[r - 1][c - 1] &&
+          board[r - 1][c]!.color === board[r][c - 1]!.color &&
+          board[r - 1][c]!.color === board[r - 1][c - 1]!.color
         ) {
           forbidden.add(board[r - 1][c]!.color);
         }
@@ -315,12 +503,11 @@ export function generateInitialBoard(level: CandyLevelConfig): CandyBoard {
       }
     }
 
-    if (findAnyValidMove(board, blockedSet)) {
+    if (findMatchGroups(board).length === 0 && findAnyValidMove(board, blockedSet)) {
       return board;
     }
   }
 
-  // Fallback: force a guaranteed matchable pattern
   const fallback: CandyBoard = Array.from({ length: rows }, (_, r) =>
     Array.from({ length: cols }, (_, c) =>
       blockedSet.has(posKey(r, c))
@@ -332,14 +519,13 @@ export function generateInitialBoard(level: CandyLevelConfig): CandyBoard {
 }
 
 /**
- * Shuffles existing non-special tiles in place so there are zero immediate matches
- * and at least one valid move.
+ * Shuffles existing tiles in place so there are zero immediate matches and at least one valid move.
  */
 export function shuffleBoard(board: CandyBoard, level: CandyLevelConfig): CandyBoard {
   const blockedSet = new Set(level.blocked);
-  const { rows, cols, colors } = level;
+  const { rows, cols } = level;
 
-  for (let attempt = 0; attempt < 30; attempt++) {
+  for (let attempt = 0; attempt < 35; attempt++) {
     const next = cloneBoard(board);
     const movablePositions: GridPos[] = [];
     const movableTiles: CandyTile[] = [];
@@ -354,7 +540,6 @@ export function shuffleBoard(board: CandyBoard, level: CandyLevelConfig): CandyB
       }
     }
 
-    // Fisher-Yates shuffle
     for (let i = movableTiles.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       const tmp = movableTiles[i];
@@ -371,7 +556,6 @@ export function shuffleBoard(board: CandyBoard, level: CandyLevelConfig): CandyB
     }
   }
 
-  // Guaranteed fresh non-matching solvable board preserving specials
   const fresh = generateInitialBoard(level);
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
@@ -384,24 +568,108 @@ export function shuffleBoard(board: CandyBoard, level: CandyLevelConfig): CandyB
   return fresh;
 }
 
-export interface SpecialComboResult {
+export interface SpecialBlastResult {
   clearedKeys: Set<string>;
   beams: LineBeam[];
+  fishFlights: FishFlight[];
   label: string;
   bonusPoints: number;
-  transformedBoard?: CandyBoard;
 }
 
 /**
- * Evaluates a direct swap between two special candies (or Color Bomb + any candy).
+ * Direct click/tap activation of any single special candy!
+ */
+export function evaluateSingleSpecialActivation(
+  board: CandyBoard,
+  pos: GridPos,
+  ctx: TargetContext,
+  blockedSet: Set<string>,
+  beamIdStart: number,
+  fishIdStart: number
+): SpecialBlastResult | null {
+  const tile = board[pos.row]?.[pos.col];
+  if (!tile || tile.special === 'none') return null;
+
+  const rows = board.length;
+  const cols = board[0]?.length ?? 0;
+  const cleared = new Set<string>();
+  const beams: LineBeam[] = [];
+  const fishFlights: FishFlight[] = [];
+  let beamId = beamIdStart;
+  let fishId = fishIdStart;
+
+  const addCell = (r: number, c: number) => {
+    const k = posKey(r, c);
+    if (r >= 0 && r < rows && c >= 0 && c < cols && !blockedSet.has(k) && board[r][c]) {
+      cleared.add(k);
+    }
+  };
+
+  addCell(pos.row, pos.col);
+
+  if (tile.special === 'striped-h') {
+    beams.push({ id: beamId++, orientation: 'h', index: pos.row, color: tile.color });
+    for (let c = 0; c < cols; c++) addCell(pos.row, c);
+    return { clearedKeys: cleared, beams, fishFlights, label: 'Striped Blast!', bonusPoints: 180 };
+  }
+
+  if (tile.special === 'striped-v') {
+    beams.push({ id: beamId++, orientation: 'v', index: pos.col, color: tile.color });
+    for (let r = 0; r < rows; r++) addCell(r, pos.col);
+    return { clearedKeys: cleared, beams, fishFlights, label: 'Striped Blast!', bonusPoints: 180 };
+  }
+
+  if (tile.special === 'wrapped') {
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) addCell(pos.row + dr, pos.col + dc);
+    }
+    return { clearedKeys: cleared, beams, fishFlights, label: 'Wrapped Bomb!', bonusPoints: 240 };
+  }
+
+  if (tile.special === 'fish') {
+    const targets = pickBestFishTargets(board, ctx, blockedSet, new Set([posKey(pos.row, pos.col)]), 1);
+    for (const target of targets) {
+      addCell(target.row, target.col);
+      fishFlights.push({
+        id: fishId++,
+        fromRow: pos.row,
+        fromCol: pos.col,
+        toRow: target.row,
+        toCol: target.col,
+        color: tile.color,
+        payload: 'none',
+      });
+    }
+    return { clearedKeys: cleared, beams, fishFlights, label: 'Candy Fish!', bonusPoints: 180 };
+  }
+
+  if (tile.special === 'color-bomb') {
+    const targetColor = pickSmartColorForBomb(board, ctx, blockedSet);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const t = board[r][c];
+        if (t && t.color === targetColor) addCell(r, c);
+      }
+    }
+    return { clearedKeys: cleared, beams, fishFlights, label: 'Color Bomb!', bonusPoints: 450 };
+  }
+
+  return null;
+}
+
+/**
+ * Evaluates a direct swap between two special candies (or Color Bomb + any candy),
+ * including full Candy Fish super combos!
  */
 export function evaluateSpecialSwap(
   board: CandyBoard,
   a: GridPos,
   b: GridPos,
+  ctx: TargetContext,
   blockedSet: Set<string>,
-  beamIdStart: number
-): SpecialComboResult | null {
+  beamIdStart: number,
+  fishIdStart: number
+): SpecialBlastResult | null {
   const tileA = board[a.row]?.[a.col];
   const tileB = board[b.row]?.[b.col];
   if (!tileA || !tileB) return null;
@@ -410,7 +678,9 @@ export function evaluateSpecialSwap(
   const cols = board[0]?.length ?? 0;
   const cleared = new Set<string>();
   const beams: LineBeam[] = [];
+  const fishFlights: FishFlight[] = [];
   let beamId = beamIdStart;
+  let fishId = fishIdStart;
 
   const addCell = (r: number, c: number) => {
     const k = posKey(r, c);
@@ -425,16 +695,39 @@ export function evaluateSpecialSwap(
   const isStripeB = tileB.special === 'striped-h' || tileB.special === 'striped-v';
   const isWrapA = tileA.special === 'wrapped';
   const isWrapB = tileB.special === 'wrapped';
+  const isFishA = tileA.special === 'fish';
+  const isFishB = tileB.special === 'fish';
 
   // 1. Color Bomb + Color Bomb => Clear ENTIRE board!
   if (isBombA && isBombB) {
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) addCell(r, c);
     }
-    return { clearedKeys: cleared, beams, label: 'MEGA SUGAR CRUSH!', bonusPoints: 1200 };
+    return { clearedKeys: cleared, beams, fishFlights, label: 'MEGA SUGAR CRUSH!', bonusPoints: 1200 };
   }
 
-  // 2. Color Bomb + Any Candy (including Striped/Wrapped!)
+  // 2. Color Bomb + Fish => Swarm of 5 Candy Fish seeking top 5 priority targets!
+  if ((isBombA && isFishB) || (isFishA && isBombB)) {
+    addCell(a.row, a.col);
+    addCell(b.row, b.col);
+    const fishColor = isFishA ? tileA.color : tileB.color;
+    const targets = pickBestFishTargets(board, ctx, blockedSet, cleared, 5);
+    for (const t of targets) {
+      addCell(t.row, t.col);
+      fishFlights.push({
+        id: fishId++,
+        fromRow: b.row,
+        fromCol: b.col,
+        toRow: t.row,
+        toCol: t.col,
+        color: fishColor,
+        payload: 'none',
+      });
+    }
+    return { clearedKeys: cleared, beams, fishFlights, label: 'Fish Swarm!', bonusPoints: 800 };
+  }
+
+  // 3. Color Bomb + Any Candy (including Striped/Wrapped!)
   if (isBombA || isBombB) {
     const other = isBombA ? tileB : tileA;
     const targetColor = other.color;
@@ -473,21 +766,94 @@ export function evaluateSpecialSwap(
     return {
       clearedKeys: cleared,
       beams,
+      fishFlights,
       label,
       bonusPoints: other.special === 'none' ? 500 : 900,
     };
   }
 
-  // 3. Striped + Striped => Giant Cross!
+  // 4. Fish + Fish => Triple Fish Strike!
+  if (isFishA && isFishB) {
+    addCell(a.row, a.col);
+    addCell(b.row, b.col);
+    const targets = pickBestFishTargets(board, ctx, blockedSet, cleared, 3);
+    targets.forEach((t, idx) => {
+      addCell(t.row, t.col);
+      fishFlights.push({
+        id: fishId++,
+        fromRow: b.row,
+        fromCol: b.col,
+        toRow: t.row,
+        toCol: t.col,
+        color: idx % 2 === 0 ? tileA.color : tileB.color,
+        payload: 'none',
+      });
+    });
+    return { clearedKeys: cleared, beams, fishFlights, label: 'Triple Fish!', bonusPoints: 420 };
+  }
+
+  // 5. Fish + Striped => Fish swims to #1 needed tile and blasts its entire row/column!
+  if ((isFishA && isStripeB) || (isStripeA && isFishB)) {
+    addCell(a.row, a.col);
+    addCell(b.row, b.col);
+    const fishColor = isFishA ? tileA.color : tileB.color;
+    const stripeTile = isStripeA ? tileA : tileB;
+    const targets = pickBestFishTargets(board, ctx, blockedSet, cleared, 1);
+    for (const t of targets) {
+      addCell(t.row, t.col);
+      fishFlights.push({
+        id: fishId++,
+        fromRow: b.row,
+        fromCol: b.col,
+        toRow: t.row,
+        toCol: t.col,
+        color: fishColor,
+        payload: 'striped',
+      });
+      if (stripeTile.special === 'striped-h') {
+        beams.push({ id: beamId++, orientation: 'h', index: t.row, color: fishColor });
+        for (let c = 0; c < cols; c++) addCell(t.row, c);
+      } else {
+        beams.push({ id: beamId++, orientation: 'v', index: t.col, color: fishColor });
+        for (let r = 0; r < rows; r++) addCell(r, t.col);
+      }
+    }
+    return { clearedKeys: cleared, beams, fishFlights, label: 'Striped Fish!', bonusPoints: 520 };
+  }
+
+  // 6. Fish + Wrapped => Fish swims to #1 needed tile and detonates a 3×3 bomb there!
+  if ((isFishA && isWrapB) || (isWrapA && isFishB)) {
+    addCell(a.row, a.col);
+    addCell(b.row, b.col);
+    const fishColor = isFishA ? tileA.color : tileB.color;
+    const targets = pickBestFishTargets(board, ctx, blockedSet, cleared, 1);
+    for (const t of targets) {
+      fishFlights.push({
+        id: fishId++,
+        fromRow: b.row,
+        fromCol: b.col,
+        toRow: t.row,
+        toCol: t.col,
+        color: fishColor,
+        payload: 'wrapped',
+      });
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) addCell(t.row + dr, t.col + dc);
+      }
+    }
+    return { clearedKeys: cleared, beams, fishFlights, label: 'Wrapped Fish!', bonusPoints: 560 };
+  }
+
+  // 7. Striped + Striped => Giant Cross!
   if (isStripeA && isStripeB) {
     beams.push({ id: beamId++, orientation: 'h', index: b.row, color: tileB.color });
     beams.push({ id: beamId++, orientation: 'v', index: b.col, color: tileA.color });
     for (let c = 0; c < cols; c++) addCell(b.row, c);
     for (let r = 0; r < rows; r++) addCell(r, b.col);
-    return { clearedKeys: cleared, beams, label: 'Cross Blast!', bonusPoints: 450 };
+    return { clearedKeys: cleared, beams, fishFlights, label: 'Cross Blast!', bonusPoints: 450 };
   }
 
-  // 4. Striped + Wrapped => 3-Row + 3-Column Mega Cross!
+  // 8. Striped + Wrapped => 3-Row + 3-Column Mega Cross!
   if ((isStripeA && isWrapB) || (isWrapA && isStripeB)) {
     for (let d = -1; d <= 1; d++) {
       const rr = b.row + d;
@@ -501,38 +867,44 @@ export function evaluateSpecialSwap(
         for (let r = 0; r < rows; r++) addCell(r, cc);
       }
     }
-    return { clearedKeys: cleared, beams, label: 'Mega Cross!', bonusPoints: 700 };
+    return { clearedKeys: cleared, beams, fishFlights, label: 'Mega Cross!', bonusPoints: 700 };
   }
 
-  // 5. Wrapped + Wrapped => 5x5 Explosion!
+  // 9. Wrapped + Wrapped => 5×5 Explosion!
   if (isWrapA && isWrapB) {
     for (let dr = -2; dr <= 2; dr++) {
       for (let dc = -2; dc <= 2; dc++) {
         addCell(b.row + dr, b.col + dc);
       }
     }
-    return { clearedKeys: cleared, beams, label: 'Super Bomb!', bonusPoints: 650 };
+    return { clearedKeys: cleared, beams, fishFlights, label: 'Super Bomb!', bonusPoints: 650 };
   }
 
   return null;
 }
 
 /**
- * Expands a set of cleared cells by triggering any special candies caught inside the blast.
+ * Expands a set of cleared cells by triggering any special candies caught inside the blast,
+ * including Candy Fish flying out to hit high-priority targets!
  */
 export function expandChainReactions(
   board: CandyBoard,
   initialClearedKeys: Set<string>,
+  ctx: TargetContext,
   blockedSet: Set<string>,
-  beamIdStart: number
-): { clearedKeys: Set<string>; beams: LineBeam[] } {
+  beamIdStart: number,
+  fishIdStart: number,
+  alreadyTriggeredKeys: Set<string> = new Set()
+): { clearedKeys: Set<string>; beams: LineBeam[]; fishFlights: FishFlight[] } {
   const rows = board.length;
   const cols = board[0]?.length ?? 0;
   const cleared = new Set<string>(initialClearedKeys);
-  const triggeredSpecials = new Set<string>();
+  const triggeredSpecials = new Set<string>(alreadyTriggeredKeys);
   const queue = Array.from(initialClearedKeys);
   const beams: LineBeam[] = [];
+  const fishFlights: FishFlight[] = [];
   let beamId = beamIdStart;
+  let fishId = fishIdStart;
 
   const enqueueCell = (r: number, c: number) => {
     const k = posKey(r, c);
@@ -568,24 +940,22 @@ export function expandChainReactions(
           enqueueCell(r + dr, c + dc);
         }
       }
-    } else if (tile.special === 'color-bomb') {
-      // Pick the most plentiful color on board to wipe
-      const counts: Partial<Record<CandyColor, number>> = {};
-      let bestColor: CandyColor = 'red';
-      let bestCount = -1;
-      for (let rr = 0; rr < rows; rr++) {
-        for (let cc = 0; cc < cols; cc++) {
-          const t = board[rr][cc];
-          if (t && t.special !== 'color-bomb') {
-            const nextCount = (counts[t.color] ?? 0) + 1;
-            counts[t.color] = nextCount;
-            if (nextCount > bestCount) {
-              bestCount = nextCount;
-              bestColor = t.color;
-            }
-          }
-        }
+    } else if (tile.special === 'fish') {
+      const targets = pickBestFishTargets(board, ctx, blockedSet, cleared, 1);
+      for (const target of targets) {
+        fishFlights.push({
+          id: fishId++,
+          fromRow: r,
+          fromCol: c,
+          toRow: target.row,
+          toCol: target.col,
+          color: tile.color,
+          payload: 'none',
+        });
+        enqueueCell(target.row, target.col);
       }
+    } else if (tile.special === 'color-bomb') {
+      const bestColor = pickSmartColorForBomb(board, ctx, blockedSet);
       for (let rr = 0; rr < rows; rr++) {
         for (let cc = 0; cc < cols; cc++) {
           const t = board[rr][cc];
@@ -595,7 +965,7 @@ export function expandChainReactions(
     }
   }
 
-  return { clearedKeys: cleared, beams };
+  return { clearedKeys: cleared, beams, fishFlights };
 }
 
 /**
@@ -612,7 +982,6 @@ export function applyGravityAndRefill(
   );
 
   for (let c = 0; c < cols; c++) {
-    // Gather open row indices from bottom to top
     const openRows: number[] = [];
     const surviving: Array<{ tile: CandyTile; fromRow: number }> = [];
 
@@ -625,7 +994,6 @@ export function applyGravityAndRefill(
       }
     }
 
-    // Place surviving tiles into lowest open slots
     surviving.forEach((entry, idx) => {
       const targetRow = openRows[idx];
       const dropRows = Math.max(0, targetRow - entry.fromRow);
@@ -636,7 +1004,6 @@ export function applyGravityAndRefill(
       };
     });
 
-    // Spawn new candies for remaining open slots at the top
     const missingCount = openRows.length - surviving.length;
     for (let i = 0; i < missingCount; i++) {
       const targetRow = openRows[surviving.length + i];
