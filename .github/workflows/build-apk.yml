@@ -108,42 +108,13 @@ jobs:
             }
           '
 
-      - name: Copy app launcher icons into Android mipmap folders
+      - name: Generate Android launcher icons and splash screens
         run: |
-          if command -v convert >/dev/null 2>&1 && [ -f public/pwa-512x512.png ]; then
-            FG_SRC="public/pwa-maskable-512x512.png"
-            if [ ! -f "$FG_SRC" ]; then
-              FG_SRC="public/pwa-512x512.png"
-            fi
-            declare -A SIZES=(
-              [mipmap-mdpi]=48
-              [mipmap-hdpi]=72
-              [mipmap-xhdpi]=96
-              [mipmap-xxhdpi]=144
-              [mipmap-xxxhdpi]=192
-            )
-            declare -A FG_SIZES=(
-              [mipmap-mdpi]=108
-              [mipmap-hdpi]=162
-              [mipmap-xhdpi]=216
-              [mipmap-xxhdpi]=324
-              [mipmap-xxxhdpi]=432
-            )
-            for dir in "${!SIZES[@]}"; do
-              sz="${SIZES[$dir]}"
-              fgsz="${FG_SIZES[$dir]}"
-              target="android/app/src/main/res/$dir"
-              if [ -d "$target" ]; then
-                convert public/pwa-512x512.png -resize "${sz}x${sz}!" "$target/ic_launcher.png"
-                convert public/pwa-512x512.png -resize "${sz}x${sz}!" "$target/ic_launcher_round.png"
-                convert "$FG_SRC" -resize "${fgsz}x${fgsz}!" "$target/ic_launcher_foreground.png"
-              fi
-            done
-            BG_XML="android/app/src/main/res/values/ic_launcher_background.xml"
-            if [ -f "$BG_XML" ]; then
-              sed -i 's/#[0-9A-Fa-f]\{6,8\}/#FFFFFF/g' "$BG_XML"
-            fi
+          if ! python3 -c "import PIL" 2>/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq python3-pil
           fi
+          python3 scripts/generate-android-icons.py
 
       - name: Set incrementing versionCode for in-place updates
         run: |

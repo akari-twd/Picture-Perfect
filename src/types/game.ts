@@ -341,6 +341,8 @@ export interface PlayerProgress {
   completedLevels: Record<number, { bestHearts: number; maxHearts: number }>;
   currentLevelId: number;
   soundEnabled: boolean;
+  musicEnabled?: boolean;
+  musicVolume?: number;
   levelSaves: Record<number, LevelSaveState>;
 }
 

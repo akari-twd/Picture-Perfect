@@ -1,5 +1,20 @@
 import React, { useMemo, useState } from 'react';
-import { X, Play, RotateCcw, Map, HelpCircle, Check, Sparkles, Flame } from 'lucide-react';
+import {
+  X,
+  Play,
+  RotateCcw,
+  Map,
+  HelpCircle,
+  Check,
+  Sparkles,
+  Flame,
+  Settings,
+  Volume2,
+  VolumeX,
+  Music,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react';
 import { PlayerProgress, PuzzleLevel, ScenarioTheme } from '../types/game';
 import { CoinIcon, HeartIcon, LiveRocketPortrait, PadlockIcon } from './GameIcons';
 import {
@@ -8,6 +23,7 @@ import {
   LivePortalPortrait,
   LiveProfilePortrait,
 } from './ExtendedWorldIcons';
+import { ALL_MUSIC_TRACKS, MusicTrackId, getMusicTrackMeta } from '../utils/music';
 
 export function isLevelUnlocked(
   levelId: number,
@@ -36,6 +52,7 @@ interface TitleScreenProps {
   onStartLevel: (levelId: number) => void;
   onOpenLevels: () => void;
   onOpenHowToPlay: () => void;
+  onOpenSettings: () => void;
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
@@ -44,6 +61,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onStartLevel,
   onOpenLevels,
   onOpenHowToPlay,
+  onOpenSettings,
 }) => {
   const completedCount = Object.keys(progress.completedLevels).length;
   const unlockedLevels = useMemo(
@@ -63,57 +81,77 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   const resumeLevel = levels.find((l) => l.id === resumeLevelId) ?? levels[0];
 
   return (
-    <div className="min-h-screen sky-wallpaper flex flex-col items-center justify-center px-4 pt-[calc(2rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))]">
-      <div className="w-full max-w-[820px] rounded-3xl bg-white/94 border-[3px] border-[#231F20] shadow-[0_8px_0_rgba(35,31,32,0.16)] p-6 sm:p-10 text-center">
+    <div className="min-h-[100dvh] sky-wallpaper flex flex-col items-center justify-center px-3.5 sm:px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+      <div className="relative w-full max-w-[780px] rounded-3xl bg-white/95 border-[3px] border-[#231F20] shadow-[0_8px_0_rgba(35,31,32,0.16)] px-5 py-6 sm:p-10 text-center">
+        {/* Top-Right Settings Gear Button */}
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          aria-label="Open settings"
+          title="Settings & Rules"
+          className="absolute top-3.5 right-3.5 sm:top-5 sm:right-5 w-10 h-10 rounded-2xl bg-[#EEF5F9] hover:bg-[#DCEAF2] text-[#2B2524] border-2 border-[#231F20] shadow-[0_2px_0_#231F20] active:translate-y-0.5 flex items-center justify-center transition-all"
+        >
+          <Settings className="w-5 h-5" />
+        </button>
+
         {/* Official App Logo */}
-        <div className="flex flex-col items-center mb-4">
+        <div className="flex flex-col items-center mb-3 sm:mb-4">
           <img
             src="/assets/aistudio/image_fbf08c34.png"
             alt="Picture Perfect"
-            className="w-44 h-44 sm:w-52 sm:h-52 object-contain rounded-3xl drop-shadow-[0_6px_12px_rgba(35,31,32,0.16)] select-none"
+            className="w-36 h-36 sm:w-48 sm:h-48 object-contain rounded-3xl drop-shadow-[0_6px_12px_rgba(35,31,32,0.16)] select-none"
           />
           <h1 className="sr-only">Picture Perfect</h1>
         </div>
 
         {/* Multi-World Live Showcase */}
-        <div className="flex items-center justify-center gap-2.5 sm:gap-4 mb-5 flex-wrap">
+        <div className="flex items-center justify-center gap-2 sm:gap-4 mb-4 sm:mb-5 flex-wrap">
           <LiveRocketPortrait color="red" astronaut="maya" destination="rosalia" colIndex={0} />
           <LiveDrawerPortrait desk="oak" drawerItem="keys" deskGadget="lamp" noteColor="yellow" colIndex={1} />
           <LivePetPortrait petAnimal="dog" costume="pirate" accessory="scarf" treat="bone" colIndex={2} />
-          <LivePortalPortrait portalGlow="purple" realm="skyisles" rune="sunRune" guardian="dragon" colIndex={3} />
-          <LiveProfilePortrait profilePerson="ava" work="artist" environment="coast" activity="painting" achievement="trophy" colIndex={4} />
+          <div className="hidden sm:block">
+            <LivePortalPortrait portalGlow="purple" realm="skyisles" rune="sunRune" guardian="dragon" colIndex={3} />
+          </div>
+          <div className="hidden sm:block">
+            <LiveProfilePortrait profilePerson="ava" work="artist" environment="coast" activity="painting" achievement="trophy" colIndex={4} />
+          </div>
         </div>
 
-        <p className="mt-2 text-[15px] sm:text-[17px] font-bold text-[#526878] max-w-[580px] mx-auto leading-relaxed">
+        <p className="mt-1 text-[14.5px] sm:text-[16.5px] font-bold text-[#526878] max-w-[560px] mx-auto leading-relaxed">
           500 visual logic puzzles across 16 worlds — Ring Designs, World Food, Cake Designs, Market Kiosks, Companies, Wild Animals, Space Rockets, Desk Drawers &amp; more. Finish each level to unlock the next!
         </p>
 
         {/* Primary Play Action */}
-        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <button
             type="button"
             onClick={() => onStartLevel(resumeLevel.id)}
-            className="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-2xl bg-[#D94A4A] hover:bg-[#C63B3B] text-white font-display font-bold text-[18px] border-[3px] border-[#231F20] shadow-[0_4px_0_#231F20] active:translate-y-0.5 active:shadow-[0_2px_0_#231F20] transition-all whitespace-nowrap"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-3.5 rounded-2xl bg-[#D94A4A] hover:bg-[#C63B3B] text-white font-display font-bold text-[18px] border-[3px] border-[#231F20] shadow-[0_4px_0_#231F20] active:translate-y-0.5 active:shadow-[0_2px_0_#231F20] transition-all whitespace-nowrap"
           >
             <Play className="w-5 h-5 fill-white" />
             {completedCount > 0 ? `Continue Level ${resumeLevel.id}` : 'Start Level 1'}
           </button>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-4 text-[14px] font-extrabold text-[#496275]">
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[14px] font-extrabold text-[#496275]">
           {unlockedLevels.length > 1 && (
-            <>
-              <button
-                type="button"
-                onClick={onOpenLevels}
-                className="inline-flex items-center gap-1.5 hover:text-[#231F20] underline-offset-4 hover:underline whitespace-nowrap"
-              >
-                <Map className="w-4 h-4" />
-                Unlocked Levels ({completedCount} solved)
-              </button>
-              <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
-            </>
+            <button
+              type="button"
+              onClick={onOpenLevels}
+              className="inline-flex items-center gap-1.5 hover:text-[#231F20] underline-offset-4 hover:underline whitespace-nowrap"
+            >
+              <Map className="w-4 h-4" />
+              Unlocked Levels ({completedCount} solved)
+            </button>
           )}
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="inline-flex items-center gap-1.5 hover:text-[#231F20] underline-offset-4 hover:underline whitespace-nowrap"
+          >
+            <Settings className="w-4 h-4" />
+            Settings &amp; Rules
+          </button>
           <button
             type="button"
             onClick={onOpenHowToPlay}
@@ -122,49 +160,6 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             <HelpCircle className="w-4 h-4" />
             How to Play
           </button>
-        </div>
-
-        {/* Concise 3-step visual rules row */}
-        <div className="mt-8 pt-6 border-t border-[#E2EDF4] grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#E6F7F4] border-[2.5px] border-[#0D6E6E] relative flex items-center justify-center font-display font-bold text-[#0D6E6E] shrink-0 overflow-hidden">
-              <span
-                aria-hidden="true"
-                className="absolute top-0 right-0 w-0 h-0 border-t-[10px] border-l-[10px] border-t-[#0D6E6E] border-l-transparent"
-              />
-              =
-            </div>
-            <div>
-              <p className="font-display font-bold text-[14px] text-[#2B2524]">Matching Line Colors</p>
-              <p className="text-[12.5px] font-bold text-[#5D7282] leading-snug mt-0.5">
-                Squares with the same colored border and corner share the exact same answer.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#FEF3C7] border-2 border-[#D97706] flex items-center justify-center shrink-0">
-              <PadlockIcon count={3} className="w-6 h-7" />
-            </div>
-            <div>
-              <p className="font-display font-bold text-[14px] text-[#2B2524]">Unlock Padlocks</p>
-              <p className="text-[12.5px] font-bold text-[#5D7282] leading-snug mt-0.5">
-                Every correct square counts down padlocks until they pop open automatically.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#FEE2E2] border-2 border-[#DC2626] flex items-center justify-center shrink-0">
-              <Flame className="w-5 h-5 text-[#DC2626] fill-[#DC2626]" />
-            </div>
-            <div>
-              <p className="font-display font-bold text-[14px] text-[#2B2524]">Hard Every 5 Levels</p>
-              <p className="text-[12.5px] font-bold text-[#5D7282] leading-snug mt-0.5">
-                Levels 5, 10, 15… up to 500 feature larger boards, 2 hearts, and bigger coin rewards.
-              </p>
-            </div>
-          </div>
         </div>
       </div>
     </div>
@@ -365,6 +360,329 @@ export const LevelSelectModal: React.FC<LevelSelectModalProps> = ({
   );
 };
 
+interface SettingsModalProps {
+  soundEnabled: boolean;
+  musicEnabled: boolean;
+  musicVolume: number;
+  activeTrackId: MusicTrackId;
+  previewTrackId: MusicTrackId | null;
+  onToggleSound: () => void;
+  onToggleMusic: () => void;
+  onChangeMusicVolume: (volume: number) => void;
+  onSelectPreviewTrack: (trackId: MusicTrackId | null) => void;
+  onOpenHowToPlay: () => void;
+  onRestartLevel?: () => void;
+  onClose: () => void;
+}
+
+export const SettingsModal: React.FC<SettingsModalProps> = ({
+  soundEnabled,
+  musicEnabled,
+  musicVolume,
+  activeTrackId,
+  previewTrackId,
+  onToggleSound,
+  onToggleMusic,
+  onChangeMusicVolume,
+  onSelectPreviewTrack,
+  onOpenHowToPlay,
+  onRestartLevel,
+  onClose,
+}) => {
+  const [showTracks, setShowTracks] = useState(false);
+  const playingMeta = getMusicTrackMeta(previewTrackId ?? activeTrackId);
+  const scenarioTracks = ALL_MUSIC_TRACKS.filter((t) => t.id !== 'menu');
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-[#1B2630]/55 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Settings"
+        className="w-full max-w-[540px] max-h-[88dvh] flex flex-col rounded-3xl bg-white border-[3px] border-[#231F20] shadow-[0_10px_0_rgba(0,0,0,0.22)] overflow-hidden animate-pop-in"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Modal Header */}
+        <div className="flex items-center justify-between px-5 sm:px-6 py-4 bg-[#F4F9FD] border-b-2 border-[#DCE8F0] shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-[#0D6E6E] text-white border-2 border-[#231F20] flex items-center justify-center">
+              <Settings className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="font-display font-bold text-[21px] text-[#2B2524] leading-tight">
+                Settings
+              </h2>
+              <p className="text-[12px] font-bold text-[#5D7282]">
+                Audio, Scenario Music &amp; Game Rules
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-9 h-9 rounded-xl bg-white border border-[#CBDCE7] hover:bg-[#EEF5F9] flex items-center justify-center"
+            aria-label="Close settings"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Scrollable Content */}
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-5">
+          {/* Audio & Music Controls */}
+          <section className="space-y-3">
+            <h3 className="font-display font-bold text-[13px] uppercase tracking-wider text-[#5D7282]">
+              Audio &amp; Music (16 Scenario Tracks)
+            </h3>
+
+            {/* Scenario Music Toggle + Now Playing */}
+            <div className="rounded-2xl bg-[#F4F9FD] border-2 border-[#DCE8F0] p-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#E0F2FE] border-2 border-[#0284C7] text-[#0369A1] flex items-center justify-center shrink-0">
+                    <Music className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-display font-bold text-[15px] text-[#2B2524] leading-tight">
+                      Scenario Music
+                    </p>
+                    <p className="text-[12px] font-bold text-[#5D7282] truncate">
+                      {musicEnabled
+                        ? `${playingMeta.title} · ${playingMeta.mood}`
+                        : 'Music paused'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={onToggleMusic}
+                  aria-pressed={musicEnabled}
+                  className={`px-3.5 py-1.5 rounded-xl font-display font-bold text-[13px] border-2 border-[#231F20] shadow-[0_2px_0_#231F20] active:translate-y-0.5 transition-all shrink-0 ${
+                    musicEnabled
+                      ? 'bg-[#4BB543] text-white'
+                      : 'bg-[#E2E8F0] text-[#475569]'
+                  }`}
+                >
+                  {musicEnabled ? 'On' : 'Off'}
+                </button>
+              </div>
+
+              {musicEnabled && (
+                <>
+                  <div className="flex items-center gap-3 pt-1">
+                    <span className="text-[12px] font-extrabold text-[#496275] whitespace-nowrap">
+                      Volume
+                    </span>
+                    <input
+                      type="range"
+                      min={10}
+                      max={100}
+                      step={5}
+                      value={Math.round(musicVolume * 100)}
+                      onChange={(e) => onChangeMusicVolume(Number(e.target.value) / 100)}
+                      aria-label="Music volume"
+                      className="flex-1 accent-[#0D6E6E] h-2 cursor-pointer"
+                    />
+                    <span className="text-[12px] font-extrabold text-[#0D6E6E] tabular-nums w-9 text-right">
+                      {Math.round(musicVolume * 100)}%
+                    </span>
+                  </div>
+
+                  {/* Expandable 16-Track World Soundtrack Switcher */}
+                  <div className="pt-1 border-t border-[#DCE8F0]">
+                    <button
+                      type="button"
+                      onClick={() => setShowTracks((s) => !s)}
+                      className="w-full flex items-center justify-between text-[12.5px] font-extrabold text-[#0D6E6E] hover:text-[#095959] py-1"
+                    >
+                      <span>
+                        {previewTrackId
+                          ? `Locked to: ${playingMeta.title}`
+                          : 'Auto-plays unique music per scenario (16 tracks)'}
+                      </span>
+                      {showTracks ? (
+                        <ChevronUp className="w-4 h-4 shrink-0" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4 shrink-0" />
+                      )}
+                    </button>
+
+                    {showTracks && (
+                      <div className="mt-2 grid grid-cols-2 gap-1.5 max-h-[176px] overflow-y-auto pr-0.5">
+                        <button
+                          type="button"
+                          onClick={() => onSelectPreviewTrack(null)}
+                          className={`col-span-2 text-left px-2.5 py-1.5 rounded-xl text-[12px] font-extrabold border transition-colors ${
+                            previewTrackId === null
+                              ? 'bg-[#0D6E6E] text-white border-[#0D6E6E]'
+                              : 'bg-white text-[#2B2524] border-[#CBDCE7] hover:border-[#0D6E6E]'
+                          }`}
+                        >
+                          Auto — Match Current World &amp; Level
+                        </button>
+                        {scenarioTracks.map((track) => {
+                          const selected = previewTrackId === track.id;
+                          return (
+                            <button
+                              key={track.id}
+                              type="button"
+                              onClick={() => onSelectPreviewTrack(track.id)}
+                              className={`text-left px-2.5 py-1.5 rounded-xl border transition-colors ${
+                                selected
+                                  ? 'bg-[#E6F7F4] border-[#0D6E6E] text-[#0D6E6E]'
+                                  : 'bg-white border-[#CBDCE7] text-[#2B2524] hover:border-[#0D6E6E]'
+                              }`}
+                            >
+                              <p className="text-[12px] font-extrabold truncate leading-tight">
+                                {track.title}
+                              </p>
+                              <p className="text-[10.5px] font-bold text-[#64748B] truncate">
+                                {track.mood}
+                              </p>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Sound Effects Toggle */}
+            <div className="rounded-2xl bg-[#F4F9FD] border-2 border-[#DCE8F0] p-3.5 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-[#FEF3C7] border-2 border-[#D97706] text-[#B45309] flex items-center justify-center shrink-0">
+                  {soundEnabled ? (
+                    <Volume2 className="w-4 h-4" />
+                  ) : (
+                    <VolumeX className="w-4 h-4" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="font-display font-bold text-[15px] text-[#2B2524] leading-tight">
+                    Sound Effects
+                  </p>
+                  <p className="text-[12px] font-bold text-[#5D7282]">
+                    Taps, padlock unlocks &amp; victory chimes
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onToggleSound}
+                aria-pressed={soundEnabled}
+                className={`px-3.5 py-1.5 rounded-xl font-display font-bold text-[13px] border-2 border-[#231F20] shadow-[0_2px_0_#231F20] active:translate-y-0.5 transition-all shrink-0 ${
+                  soundEnabled
+                    ? 'bg-[#4BB543] text-white'
+                    : 'bg-[#E2E8F0] text-[#475569]'
+                }`}
+              >
+                {soundEnabled ? 'On' : 'Off'}
+              </button>
+            </div>
+          </section>
+
+          {/* Game Rules & Board Guide (moved cleanly off Title Screen to prevent phone overlap) */}
+          <section className="space-y-2.5">
+            <h3 className="font-display font-bold text-[13px] uppercase tracking-wider text-[#5D7282]">
+              Board Rules &amp; Mechanics
+            </h3>
+
+            <div className="rounded-2xl bg-[#F8FBFD] border-2 border-[#DCE8F0] p-3.5 space-y-3.5">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-[#E6F7F4] border-[2.5px] border-[#0D6E6E] relative flex items-center justify-center font-display font-bold text-[#0D6E6E] shrink-0 overflow-hidden">
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 right-0 w-0 h-0 border-t-[10px] border-l-[10px] border-t-[#0D6E6E] border-l-transparent"
+                  />
+                  =
+                </div>
+                <div className="min-w-0">
+                  <p className="font-display font-bold text-[14px] text-[#2B2524]">
+                    Matching Line Colors
+                  </p>
+                  <p className="text-[12.5px] font-bold text-[#5D7282] leading-snug mt-0.5">
+                    Squares with the same colored border and corner share the exact same answer.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3 pt-3 border-t border-[#E2EDF4]">
+                <div className="w-9 h-9 rounded-xl bg-[#FEF3C7] border-2 border-[#D97706] flex items-center justify-center shrink-0">
+                  <PadlockIcon count={3} className="w-6 h-7" />
+                </div>
+                <div className="min-w-0">
+                  <p className="font-display font-bold text-[14px] text-[#2B2524]">
+                    Unlock Padlocks
+                  </p>
+                  <p className="text-[12.5px] font-bold text-[#5D7282] leading-snug mt-0.5">
+                    Every correct square counts down padlocks until they pop open automatically.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3 pt-3 border-t border-[#E2EDF4]">
+                <div className="w-9 h-9 rounded-xl bg-[#FEE2E2] border-2 border-[#DC2626] flex items-center justify-center shrink-0">
+                  <Flame className="w-5 h-5 text-[#DC2626] fill-[#DC2626]" />
+                </div>
+                <div className="min-w-0">
+                  <p className="font-display font-bold text-[14px] text-[#2B2524]">
+                    Hard Every 5 Levels
+                  </p>
+                  <p className="text-[12.5px] font-bold text-[#5D7282] leading-snug mt-0.5">
+                    Levels 5, 10, 15… up to 500 feature larger boards, 2 hearts, and bigger coin rewards.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Footer Quick Actions */}
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenHowToPlay();
+              }}
+              className="flex-1 min-w-[130px] py-2.5 px-3 rounded-xl bg-[#EEF5F9] hover:bg-[#DCEAF2] text-[#2B2524] font-display font-bold text-[14px] border-2 border-[#CBDCE7] inline-flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <HelpCircle className="w-4 h-4" />
+              Full Guide
+            </button>
+
+            {onRestartLevel && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onRestartLevel();
+                }}
+                className="flex-1 min-w-[130px] py-2.5 px-3 rounded-xl bg-[#FFF7ED] hover:bg-[#FFEDD5] text-[#9A3412] font-display font-bold text-[14px] border-2 border-[#FDBA74] inline-flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <RotateCcw className="w-4 h-4" />
+                Restart Level
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full py-3 rounded-2xl bg-[#0D6E6E] hover:bg-[#095959] text-white font-display font-bold text-[16px] border-2 border-[#231F20] shadow-[0_3px_0_#231F20] active:translate-y-0.5 transition-all"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 interface HowToPlayModalProps {
   onClose: () => void;
 }
@@ -375,10 +693,10 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => (
     onClick={onClose}
   >
     <div
-      className="w-full max-w-[540px] rounded-3xl bg-white border-[3px] border-[#231F20] shadow-[0_10px_0_rgba(0,0,0,0.22)] overflow-hidden animate-pop-in"
+      className="w-full max-w-[540px] max-h-[88dvh] flex flex-col rounded-3xl bg-white border-[3px] border-[#231F20] shadow-[0_10px_0_rgba(0,0,0,0.22)] overflow-hidden animate-pop-in"
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="flex items-center justify-between px-6 py-4 bg-[#F4F9FD] border-b-2 border-[#DCE8F0]">
+      <div className="flex items-center justify-between px-6 py-4 bg-[#F4F9FD] border-b-2 border-[#DCE8F0] shrink-0">
         <h2 className="font-display font-bold text-[22px] text-[#2B2524]">How to Play</h2>
         <button
           type="button"
@@ -390,18 +708,18 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => (
         </button>
       </div>
 
-      <div className="p-6 space-y-3.5 text-[14px] font-bold text-[#425563] leading-relaxed">
+      <div className="p-5 sm:p-6 overflow-y-auto space-y-3.5 text-[14px] font-bold text-[#425563] leading-relaxed">
         <p>
           <strong className="text-[#231F20]">1. 16 Worlds &amp; 500 Levels:</strong> Unlock levels one by one across Ring Designs, World Food, Cake Designs, Market Kiosks, Companies, Wild Animals, Space Rockets, Architects, Places, Desk &amp; Drawers, Pet Costumes, Magic Portals, Life Profiles, Café, Potions, and Museum Exhibits. Every 5th level is a <strong>Hard</strong> challenge!
         </p>
         <p>
-          <strong className="text-[#231F20]">2. Matching Borders & Split Squares:</strong> Squares with the same colored border and corner share the <strong>exact same answer</strong>. Diagonally split squares hold <strong>two objects</strong> — one in each half!
+          <strong className="text-[#231F20]">2. Matching Borders &amp; Split Squares:</strong> Squares with the same colored border and corner share the <strong>exact same answer</strong>. Diagonally split squares hold <strong>two objects</strong> — one in each half!
         </p>
         <p>
-          <strong className="text-[#231F20]">3. Clue Pop-ups & Auto-Check:</strong> Tap any parchment clue square to pop it up larger. Clues <strong>automatically check off</strong> once you place their matching answers on the board (or tap their checkbox anytime).
+          <strong className="text-[#231F20]">3. Clue Pop-ups &amp; Auto-Check:</strong> Tap any parchment clue square to pop it up larger. Clues <strong>automatically check off</strong> once you place their matching answers on the board (or tap their checkbox anytime).
         </p>
         <p>
-          <strong className="text-[#231F20]">4. Place, Cross Out & Power-Ups:</strong> Use <strong>Cross Out</strong> mode to mark impossible options safely. Padlocks count down as you solve squares, and the Lightbulb & Eraser help when you&apos;re stuck.
+          <strong className="text-[#231F20]">4. Place, Cross Out &amp; Power-Ups:</strong> Use <strong>Cross Out</strong> mode to mark impossible options safely. Padlocks count down as you solve squares, and the Lightbulb &amp; Eraser help when you&apos;re stuck.
         </p>
 
         <button

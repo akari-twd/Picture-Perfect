@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Flame, HelpCircle, Map, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { Flame, Map, Music, RotateCcw, Settings } from 'lucide-react';
 import { PUZZLE_LEVELS, TOTAL_LEVELS, getLevelById } from './data/puzzles';
 import {
   CellKey,
@@ -15,6 +15,7 @@ import {
   parseCellKey,
 } from './types/game';
 import { sound } from './utils/sound';
+import { MusicTrackId, music } from './utils/music';
 import { CoinIcon, HeartIcon } from './components/GameIcons';
 import { ROW_LABELS, THEME_STYLE, getUnifiedItemMeta } from './components/ScenarioIcons';
 import { RocketGrid } from './components/RocketGrid';
@@ -24,6 +25,7 @@ import {
   HowToPlayModal,
   LevelSelectModal,
   OutOfHeartsModal,
+  SettingsModal,
   TitleScreen,
   VictoryModal,
   getHighestUnlockedLevelId,
@@ -41,6 +43,8 @@ const DEFAULT_PROGRESS: PlayerProgress = {
   completedLevels: {},
   currentLevelId: 1,
   soundEnabled: true,
+  musicEnabled: true,
+  musicVolume: 0.55,
   levelSaves: {},
 };
 
@@ -52,6 +56,11 @@ function loadProgress(): PlayerProgress {
     return {
       ...DEFAULT_PROGRESS,
       ...parsed,
+      musicEnabled: parsed.musicEnabled ?? true,
+      musicVolume:
+        typeof parsed.musicVolume === 'number'
+          ? Math.max(0.1, Math.min(1, parsed.musicVolume))
+          : 0.55,
       completedLevels: parsed.completedLevels ?? {},
       levelSaves: parsed.levelSaves ?? {},
     };
@@ -189,6 +198,8 @@ export default function App() {
 
   const [showLevelModal, setShowLevelModal] = useState(false);
   const [showHowToPlay, setShowHowToPlay] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [previewTrackId, setPreviewTrackId] = useState<MusicTrackId | null>(null);
 
   const timersRef = useRef<number[]>([]);
 
@@ -204,9 +215,25 @@ export default function App() {
     };
   }, []);
 
+  const musicEnabled = progress.musicEnabled ?? true;
+  const musicVolume = progress.musicVolume ?? 0.55;
+  const autoTrackId: MusicTrackId = gameState === 'TITLE_MENU' ? 'menu' : level.theme;
+
   useEffect(() => {
     sound.enabled = progress.soundEnabled;
   }, [progress.soundEnabled]);
+
+  useEffect(() => {
+    music.setEnabled(musicEnabled);
+  }, [musicEnabled]);
+
+  useEffect(() => {
+    music.setVolume(musicVolume);
+  }, [musicVolume]);
+
+  useEffect(() => {
+    music.setTrack(previewTrackId ?? autoTrackId, level.id);
+  }, [autoTrackId, level.id, previewTrackId]);
 
   useEffect(() => {
     try {
@@ -870,7 +897,7 @@ export default function App() {
   }, [level.maxHearts, progress.coins]);
 
   useEffect(() => {
-    if (gameState !== 'PLAYING' || showLevelModal || showHowToPlay) return;
+    if (gameState !== 'PLAYING' || showLevelModal || showHowToPlay || showSettings) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -915,7 +942,7 @@ export default function App() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [gameState, handlePickOption, level, selectedCell, showHowToPlay, showLevelModal]);
+  }, [gameState, handlePickOption, level, selectedCell, showHowToPlay, showLevelModal, showSettings]);
 
   if (gameState === 'TITLE_MENU') {
     return (
@@ -932,6 +959,10 @@ export default function App() {
             sound.tap();
             setShowHowToPlay(true);
           }}
+          onOpenSettings={() => {
+            sound.tap();
+            setShowSettings(true);
+          }}
         />
         {showLevelModal && (
           <LevelSelectModal
@@ -940,6 +971,31 @@ export default function App() {
             activeLevelId={activeLevelId}
             onSelectLevel={(id) => startLevel(id)}
             onClose={() => setShowLevelModal(false)}
+          />
+        )}
+        {showSettings && (
+          <SettingsModal
+            soundEnabled={progress.soundEnabled}
+            musicEnabled={musicEnabled}
+            musicVolume={musicVolume}
+            activeTrackId={autoTrackId}
+            previewTrackId={previewTrackId}
+            onToggleSound={() => {
+              setProgress((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }));
+            }}
+            onToggleMusic={() => {
+              sound.tap();
+              setProgress((prev) => ({ ...prev, musicEnabled: !(prev.musicEnabled ?? true) }));
+            }}
+            onChangeMusicVolume={(vol) => {
+              setProgress((prev) => ({ ...prev, musicVolume: vol }));
+            }}
+            onSelectPreviewTrack={(id) => {
+              sound.tap();
+              setPreviewTrackId(id);
+            }}
+            onOpenHowToPlay={() => setShowHowToPlay(true)}
+            onClose={() => setShowSettings(false)}
           />
         )}
         {showHowToPlay && <HowToPlayModal onClose={() => setShowHowToPlay(false)} />}
@@ -954,9 +1010,9 @@ export default function App() {
     <div
       className={`min-h-screen ${themeStyle.wallpaperClass} flex flex-col transition-colors duration-300`}
     >
-      {/* Top Game HUD Bar */}
-      <header className="w-full max-w-[1260px] mx-auto px-3 sm:px-6 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:pt-[calc(1rem+env(safe-area-inset-top))] pb-2 flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2 shrink-0">
+      {/* Top Game HUD Bar — wraps cleanly into 2 non-overlapping rows on phones */}
+      <header className="w-full max-w-[1260px] mx-auto px-3 sm:px-6 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:pt-[calc(1rem+env(safe-area-inset-top))] pb-2 flex flex-wrap sm:flex-nowrap items-center sm:items-start justify-between gap-x-2 gap-y-2">
+        <div className="order-1 flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -981,15 +1037,15 @@ export default function App() {
           </button>
         </div>
 
-        {/* Center: Scenario-Colored Level Bar + Hearts */}
-        <div className="flex flex-col items-center">
+        {/* Center: Scenario-Colored Level Bar + Hearts (drops onto its own clean row on narrow phones) */}
+        <div className="order-3 sm:order-2 w-full sm:w-auto sm:flex-1 min-w-0 flex flex-col items-center">
           <button
             type="button"
             onClick={() => {
               sound.tap();
               setShowLevelModal(true);
             }}
-            className={`inline-flex items-center gap-1.5 px-4 sm:px-6 py-1 rounded-full text-white font-display font-bold text-[14px] sm:text-[17px] tracking-wide border-2 border-[#231F20] shadow-[0_2px_0_#231F20] whitespace-nowrap transition-colors ${
+            className={`max-w-full inline-flex items-center gap-1.5 px-4 sm:px-6 py-1 rounded-full text-white font-display font-bold text-[14px] sm:text-[17px] tracking-wide border-2 border-[#231F20] shadow-[0_2px_0_#231F20] transition-colors ${
               level.isHardLevel
                 ? 'bg-[#B91C1C] hover:bg-[#991B1B]'
                 : `${themeStyle.levelPillBg} ${themeStyle.levelPillHover}`
@@ -998,7 +1054,7 @@ export default function App() {
             {level.isHardLevel && (
               <Flame className="w-4 h-4 fill-[#FDE047] text-[#FDE047] shrink-0" />
             )}
-            <span>
+            <span className="truncate">
               Level {level.id} · {level.title}
             </span>
           </button>
@@ -1007,19 +1063,19 @@ export default function App() {
             aria-label={`${levelState.hearts} of ${level.maxHearts} hearts remaining`}
           >
             {Array.from({ length: level.maxHearts }).map((_, idx) => (
-              <HeartIcon key={idx} filled={idx < levelState.hearts} size={23} />
+              <HeartIcon key={idx} filled={idx < levelState.hearts} size={22} />
             ))}
           </div>
         </div>
 
-        {/* Right: Coin Balance + Sound + Guide */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Right: Coin Balance + Music Quick Toggle + Settings */}
+        <div className="order-2 sm:order-3 flex items-center gap-1.5 sm:gap-2 shrink-0">
           <div
-            className="h-10 px-3 rounded-full bg-[#242424] border-2 border-[#231F20] text-white flex items-center gap-1.5 shadow-[0_2px_0_rgba(0,0,0,0.2)]"
+            className="h-10 px-2.5 sm:px-3 rounded-full bg-[#242424] border-2 border-[#231F20] text-white flex items-center gap-1.5 shadow-[0_2px_0_rgba(0,0,0,0.2)]"
             title="Coins earned from solving missions"
           >
-            <CoinIcon size={21} />
-            <span className="font-display font-bold text-[15px] tabular-nums">
+            <CoinIcon size={20} />
+            <span className="font-display font-bold text-[14px] sm:text-[15px] tabular-nums">
               {progress.coins.toLocaleString()}
             </span>
           </div>
@@ -1027,30 +1083,31 @@ export default function App() {
           <button
             type="button"
             onClick={() => {
-              setProgress((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }));
+              sound.tap();
+              setProgress((prev) => ({ ...prev, musicEnabled: !(prev.musicEnabled ?? true) }));
             }}
-            aria-label={progress.soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
-            title={progress.soundEnabled ? 'Sound On' : 'Sound Off'}
-            className="w-10 h-10 rounded-2xl bg-[#8E6443] hover:bg-[#7A5437] text-white border-2 border-[#231F20] shadow-[0_3px_0_#231F20] active:translate-y-0.5 flex items-center justify-center transition-all"
+            aria-label={musicEnabled ? 'Mute scenario music' : 'Enable scenario music'}
+            title={musicEnabled ? 'Music On' : 'Music Off'}
+            className={`w-10 h-10 rounded-2xl border-2 border-[#231F20] shadow-[0_3px_0_#231F20] active:translate-y-0.5 flex items-center justify-center transition-all ${
+              musicEnabled
+                ? 'bg-[#0D6E6E] hover:bg-[#095959] text-white'
+                : 'bg-white/90 hover:bg-white text-[#64748B]'
+            }`}
           >
-            {progress.soundEnabled ? (
-              <Volume2 className="w-4 h-4" />
-            ) : (
-              <VolumeX className="w-4 h-4 opacity-75" />
-            )}
+            <Music className={`w-4 h-4 ${musicEnabled ? '' : 'opacity-45'}`} />
           </button>
 
           <button
             type="button"
             onClick={() => {
               sound.tap();
-              setShowHowToPlay(true);
+              setShowSettings(true);
             }}
-            aria-label="How to play"
-            title="How to play"
-            className="hidden sm:flex w-10 h-10 rounded-2xl bg-white/90 hover:bg-white text-[#496275] hover:text-[#231F20] border-2 border-[#C2D8E6] shadow-[0_2px_0_rgba(148,184,209,0.4)] items-center justify-center transition-colors"
+            aria-label="Open settings"
+            title="Settings & Rules"
+            className="w-10 h-10 rounded-2xl bg-[#8E6443] hover:bg-[#7A5437] text-white border-2 border-[#231F20] shadow-[0_3px_0_#231F20] active:translate-y-0.5 flex items-center justify-center transition-all"
           >
-            <HelpCircle className="w-5 h-5" />
+            <Settings className="w-4 h-4" />
           </button>
         </div>
       </header>
@@ -1124,6 +1181,33 @@ export default function App() {
           activeLevelId={activeLevelId}
           onSelectLevel={(id) => startLevel(id)}
           onClose={() => setShowLevelModal(false)}
+        />
+      )}
+
+      {showSettings && (
+        <SettingsModal
+          soundEnabled={progress.soundEnabled}
+          musicEnabled={musicEnabled}
+          musicVolume={musicVolume}
+          activeTrackId={autoTrackId}
+          previewTrackId={previewTrackId}
+          onToggleSound={() => {
+            setProgress((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }));
+          }}
+          onToggleMusic={() => {
+            sound.tap();
+            setProgress((prev) => ({ ...prev, musicEnabled: !(prev.musicEnabled ?? true) }));
+          }}
+          onChangeMusicVolume={(vol) => {
+            setProgress((prev) => ({ ...prev, musicVolume: vol }));
+          }}
+          onSelectPreviewTrack={(id) => {
+            sound.tap();
+            setPreviewTrackId(id);
+          }}
+          onOpenHowToPlay={() => setShowHowToPlay(true)}
+          onRestartLevel={() => startLevel(level.id, true)}
+          onClose={() => setShowSettings(false)}
         />
       )}
 

@@ -134,12 +134,16 @@ export const RocketGrid: React.FC<RocketGridProps> = ({
   const themeStyle = THEME_STYLE[level.theme];
   const sameGroupMap = useMemo(() => getSameValueGroupMap(level), [level]);
 
+  const isWideBoard = colCount >= 5;
+
   return (
     <div className="w-full select-none pt-7 sm:pt-9">
       <div
         className="grid w-full"
         style={{
-          gridTemplateColumns: `minmax(76px, 0.95fr) repeat(${colCount}, minmax(0, 1fr))`,
+          gridTemplateColumns: isWideBoard
+            ? `minmax(58px, 0.78fr) repeat(${colCount}, minmax(0, 1fr))`
+            : `minmax(68px, 0.9fr) repeat(${colCount}, minmax(0, 1fr))`,
         }}
       >
         {/* Top-Left Empty Corner */}
@@ -168,12 +172,16 @@ export const RocketGrid: React.FC<RocketGridProps> = ({
           return (
             <div
               key={name}
-              className={`relative flex flex-col items-center justify-end pb-2 pt-9 sm:pt-10 px-1 border-t border-l last:border-r ${themeStyle.headerBorder} rounded-t-xl transition-colors duration-150 ${
+              className={`relative min-w-0 flex flex-col items-center justify-end pb-2 pt-8 sm:pt-10 px-0.5 sm:px-1 border-t border-l last:border-r ${themeStyle.headerBorder} rounded-t-xl transition-colors duration-150 ${
                 isColHighlighted ? themeStyle.headerHighlightBg : themeStyle.headerBg
               }`}
             >
               {/* Floating Live Portrait overlapping top edge */}
-              <div className="absolute -top-7 sm:-top-8 left-1/2 -translate-x-1/2 z-10">
+              <div
+                className={`absolute -top-7 sm:-top-8 left-1/2 -translate-x-1/2 z-10 origin-bottom ${
+                  isWideBoard ? 'scale-[0.76] sm:scale-100' : 'scale-[0.88] sm:scale-100'
+                }`}
+              >
                 <LiveColumnPortrait
                   theme={level.theme}
                   solvedRowValues={solvedRowValues}
@@ -183,11 +191,11 @@ export const RocketGrid: React.FC<RocketGridProps> = ({
                 />
               </div>
 
-              <span className="font-display font-semibold text-[11px] sm:text-[13px] text-[#3B2E2E] tracking-tight whitespace-nowrap mt-1">
+              <span className="max-w-full truncate font-display font-semibold text-[10.5px] sm:text-[13px] text-[#3B2E2E] tracking-tight mt-1">
                 {name}
               </span>
               {solvedDuration && (
-                <span className="text-[10px] font-bold text-[#0D6E6E] tabular-nums leading-none mt-0.5">
+                <span className="text-[9.5px] sm:text-[10px] font-bold text-[#0D6E6E] tabular-nums leading-none mt-0.5 truncate max-w-full">
                   {solvedDuration}
                 </span>
               )}
