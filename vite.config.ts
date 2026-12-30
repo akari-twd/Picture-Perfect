@@ -8,7 +8,6 @@ export default defineConfig(() => {
   const base = process.env.VITE_BASE_PATH || '/';
   const buildTime = new Date().toISOString();
   const appVersion = (process.env.VITE_APP_VERSION || '').trim() || '1.0.0';
-  const otaManifestUrl = (process.env.VITE_OTA_MANIFEST_URL || '').trim();
   const githubRepo = (process.env.VITE_GITHUB_REPO || '').trim();
 
   return {
@@ -16,45 +15,22 @@ export default defineConfig(() => {
     define: {
       __APP_VERSION__: JSON.stringify(appVersion),
       __BUILD_TIME__: JSON.stringify(buildTime),
-      __OTA_MANIFEST_URL__: JSON.stringify(otaManifestUrl),
       __GITHUB_REPO__: JSON.stringify(githubRepo),
     },
     plugins: [
       react(),
       tailwindcss(),
-      // Serves /version.json in dev and emits dist/version.json on build for OTA checks
+      // Emits dist/version.json on production builds for silent background auto-updates
       {
-        name: 'ota-version-manifest',
-        configureServer(server) {
-          server.middlewares.use('/version.json', (_req, res) => {
-            res.setHeader('Content-Type', 'application/json');
-            res.setHeader('Cache-Control', 'no-store');
-            res.end(
-              JSON.stringify({
-                version: appVersion,
-                buildTime,
-                notes: 'Development build',
-              })
-            );
-          });
-        },
+        name: 'silent-version-manifest',
+        apply: 'build',
         closeBundle(error?: Error): void {
           if (error) return;
           const distDir = path.resolve(__dirname, 'dist');
           if (!fs.existsSync(distDir)) return;
-          const manifest = {
-            version: appVersion,
-            buildTime,
-            notes: `Picture Perfect v${appVersion}`,
-            ...(githubRepo
-              ? {
-                  bundleUrl: `https://github.com/${githubRepo}/releases/latest/download/ota-bundle.zip`,
-                }
-              : {}),
-          };
           fs.writeFileSync(
             path.join(distDir, 'version.json'),
-            JSON.stringify(manifest, null, 2)
+            JSON.stringify({ version: appVersion, buildTime }, null, 2)
           );
         },
       },

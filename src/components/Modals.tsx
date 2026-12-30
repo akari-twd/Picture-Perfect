@@ -18,8 +18,6 @@ import {
   LogOut,
   ArrowRight,
   BookOpen,
-  Download,
-  RefreshCw,
 } from 'lucide-react';
 import {
   PlayerProgress,
@@ -29,7 +27,6 @@ import {
 } from '../types/game';
 import { CoinIcon, HeartIcon, PadlockIcon } from './GameIcons';
 import { ALL_MUSIC_TRACKS, MusicTrackId, getMusicTrackMeta } from '../utils/music';
-import { OtaState } from '../utils/otaUpdater';
 
 export function isLevelUnlocked(
   levelId: number,
@@ -436,10 +433,6 @@ interface SettingsModalProps {
   onOpenHowToPlay: () => void;
   onRestartLevel?: () => void;
   onGoHome?: () => void;
-  otaState?: OtaState;
-  onCheckOtaUpdate?: () => void;
-  onInstallOtaUpdate?: () => void;
-  onSaveOtaSource?: (source: string) => void;
   onClose: () => void;
 }
 
@@ -456,15 +449,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onOpenHowToPlay,
   onRestartLevel,
   onGoHome,
-  otaState,
-  onCheckOtaUpdate,
-  onInstallOtaUpdate,
-  onSaveOtaSource,
   onClose,
 }) => {
   const [showTracks, setShowTracks] = useState(false);
-  const [showOtaFeed, setShowOtaFeed] = useState(false);
-  const [otaFeedDraft, setOtaFeedDraft] = useState(otaState?.customSource ?? '');
   const playingMeta = getMusicTrackMeta(previewTrackId ?? activeTrackId);
   const scenarioTracks = ALL_MUSIC_TRACKS.filter((t) => t.id !== 'menu');
 
@@ -660,129 +647,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </button>
             </div>
           </section>
-
-          {/* Over-The-Air (OTA) App Updates */}
-          {otaState && onCheckOtaUpdate && onInstallOtaUpdate && (
-            <section className="space-y-2.5">
-              <h3 className="font-display font-bold text-[13px] uppercase tracking-wider text-[#5D7282]">
-                Over-The-Air (OTA) Updates
-              </h3>
-
-              <div className="rounded-2xl bg-[#F4F9FD] border-2 border-[#DCE8F0] p-3.5 space-y-3">
-                <div className="flex items-center justify-between gap-2.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-[#DCFCE7] border-2 border-[#16A34A] text-[#15803D] flex items-center justify-center shrink-0">
-                      <Download className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="font-display font-bold text-[15px] text-[#2B2524] leading-tight">
-                        Version v{otaState.currentVersion}
-                      </p>
-                      <p className="text-[12px] font-bold text-[#5D7282] truncate">
-                        {otaState.platform === 'capacitor-android'
-                          ? 'Android OTA Live Updates'
-                          : 'Instant Web OTA Updates'}
-                        {otaState.lastCheckedAt ? ` · Checked ${otaState.lastCheckedAt}` : ''}
-                      </p>
-                    </div>
-                  </div>
-
-                  {otaState.status === 'available' ? (
-                    <button
-                      type="button"
-                      onClick={onInstallOtaUpdate}
-                      className="px-3.5 py-1.5 rounded-xl bg-[#4BB543] hover:bg-[#3EA137] text-white font-display font-bold text-[13px] border-2 border-[#231F20] shadow-[0_2px_0_#231F20] active:translate-y-0.5 transition-all shrink-0"
-                    >
-                      Install v{otaState.availableRelease?.version}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={
-                        otaState.status === 'checking' ||
-                        otaState.status === 'downloading' ||
-                        otaState.status === 'installing'
-                      }
-                      onClick={onCheckOtaUpdate}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-[#EEF5F9] disabled:opacity-60 text-[#0D6E6E] font-display font-bold text-[12.5px] border-2 border-[#0D6E6E] transition-colors shrink-0"
-                    >
-                      <RefreshCw
-                        className={`w-3.5 h-3.5 ${
-                          otaState.status === 'checking' ? 'animate-spin' : ''
-                        }`}
-                      />
-                      {otaState.status === 'checking' ? 'Checking…' : 'Check Now'}
-                    </button>
-                  )}
-                </div>
-
-                {(otaState.status === 'downloading' || otaState.status === 'installing') && (
-                  <div className="space-y-1">
-                    <div className="w-full h-2.5 rounded-full bg-[#DCE8F0] overflow-hidden border border-[#231F20]/15">
-                      <div
-                        className="h-full bg-[#4BB543] transition-all duration-200"
-                        style={{ width: `${Math.max(8, otaState.progress)}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {otaState.message && (
-                  <p
-                    className={`text-[12px] font-bold leading-snug ${
-                      otaState.status === 'error'
-                        ? 'text-[#B91C1C]'
-                        : otaState.status === 'available'
-                        ? 'text-[#15803D]'
-                        : 'text-[#496275]'
-                    }`}
-                  >
-                    {otaState.message}
-                  </p>
-                )}
-
-                {onSaveOtaSource && (
-                  <div className="pt-1 border-t border-[#DCE8F0]">
-                    <button
-                      type="button"
-                      onClick={() => setShowOtaFeed((s) => !s)}
-                      className="w-full flex items-center justify-between text-[12px] font-extrabold text-[#0D6E6E] hover:text-[#095959] py-0.5"
-                    >
-                      <span>
-                        {otaState.customSource
-                          ? `OTA Feed: ${otaState.customSource}`
-                          : 'Configure Custom OTA Feed (Optional)'}
-                      </span>
-                      {showOtaFeed ? (
-                        <ChevronUp className="w-4 h-4 shrink-0" />
-                      ) : (
-                        <ChevronDown className="w-4 h-4 shrink-0" />
-                      )}
-                    </button>
-
-                    {showOtaFeed && (
-                      <div className="mt-2 flex items-center gap-1.5">
-                        <input
-                          type="text"
-                          value={otaFeedDraft}
-                          onChange={(e) => setOtaFeedDraft(e.target.value)}
-                          placeholder="owner/repo or https://.../version.json"
-                          className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-white border border-[#CBDCE7] text-[12px] font-bold text-[#2B2524] focus:outline-none focus:border-[#0D6E6E]"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => onSaveOtaSource(otaFeedDraft)}
-                          className="px-3 py-1.5 rounded-xl bg-[#0D6E6E] hover:bg-[#095959] text-white font-display font-bold text-[12px] shrink-0"
-                        >
-                          Save
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </section>
-          )}
 
           {/* Game Rules & Board Guide (moved cleanly off Title Screen to prevent phone overlap) */}
           <section className="space-y-2.5">
@@ -1151,70 +1015,6 @@ export const OutOfHeartsModal: React.FC<OutOfHeartsModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
-  );
-};
-
-interface OtaUpdateBannerProps {
-  otaState: OtaState;
-  onInstall: () => void;
-  onDismiss: () => void;
-}
-
-export const OtaUpdateBanner: React.FC<OtaUpdateBannerProps> = ({
-  otaState,
-  onInstall,
-  onDismiss,
-}) => {
-  const isBusy = otaState.status === 'downloading' || otaState.status === 'installing';
-  if (otaState.status !== 'available' && !isBusy) return null;
-
-  return (
-    <div
-      role="status"
-      className="fixed bottom-[calc(0.9rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 w-[min(94vw,440px)] rounded-2xl bg-[#1E293B] text-white border-[2.5px] border-[#231F20] shadow-[0_8px_24px_rgba(15,23,42,0.35)] px-3.5 py-3 flex items-center justify-between gap-2.5 animate-pop-in"
-    >
-      <div className="flex items-center gap-2.5 min-w-0">
-        <div className="w-9 h-9 rounded-xl bg-[#4BB543] border-2 border-[#231F20] flex items-center justify-center shrink-0">
-          {isBusy ? (
-            <RefreshCw className="w-4 h-4 text-white animate-spin" />
-          ) : (
-            <Download className="w-4 h-4 text-white" />
-          )}
-        </div>
-        <div className="min-w-0">
-          <p className="font-display font-bold text-[14px] leading-tight truncate">
-            {isBusy
-              ? `Updating… ${otaState.progress}%`
-              : `Update v${otaState.availableRelease?.version ?? 'New'} Ready`}
-          </p>
-          <p className="text-[11.5px] font-bold text-white/75 truncate">
-            {isBusy
-              ? otaState.message || 'Downloading OTA bundle…'
-              : 'Your saved progress stays safe.'}
-          </p>
-        </div>
-      </div>
-
-      {!isBusy && (
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={onInstall}
-            className="px-3 py-1.5 rounded-xl bg-[#4BB543] hover:bg-[#3EA137] text-white font-display font-bold text-[12.5px] border-2 border-[#231F20] active:translate-y-0.5 transition-all whitespace-nowrap"
-          >
-            Update
-          </button>
-          <button
-            type="button"
-            onClick={onDismiss}
-            aria-label="Dismiss update notice"
-            className="p-1 rounded-lg text-white/70 hover:text-white hover:bg-white/10"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
     </div>
   );
 };

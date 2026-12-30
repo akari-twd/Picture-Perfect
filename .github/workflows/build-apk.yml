@@ -60,18 +60,12 @@ jobs:
           VITE_GITHUB_REPO: ${{ github.repository }}
         run: npm run build
 
-      - name: Package OTA web bundle zip & manifest
-        env:
-          GITHUB_REPO: ${{ github.repository }}
+      - name: Package silent auto-update bundle zip
         run: |
           python3 - <<'PYEOF'
-          import datetime
-          import json
           import os
           import zipfile
 
-          version = os.environ["VERSION_NAME"] + "." + os.environ["VERSION_CODE"]
-          repo = os.environ["GITHUB_REPO"]
           dist_dir = "dist"
           zip_name = "ota-bundle.zip"
 
@@ -81,20 +75,9 @@ jobs:
                       full_path = os.path.join(root, filename)
                       rel_path = os.path.relpath(full_path, dist_dir)
                       zf.write(full_path, rel_path)
-
-          manifest = {
-              "version": version,
-              "buildTime": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-              "url": f"https://github.com/{repo}/releases/latest/download/{zip_name}",
-              "bundleUrl": f"https://github.com/{repo}/releases/latest/download/{zip_name}",
-              "apkUrl": f"https://github.com/{repo}/releases/latest/download/picture-perfect-v{version}.apk",
-              "notes": f"Picture Perfect OTA Update v{version}",
-          }
-          with open("ota-manifest.json", "w", encoding="utf-8") as mf:
-              json.dump(manifest, mf, indent=2)
           PYEOF
 
-      - name: Install Capacitor Android & OTA Updater tooling
+      - name: Install Capacitor Android & silent auto-update tooling
         run: npm install --no-save --legacy-peer-deps --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capgo/capacitor-updater@7
 
       - name: Generate Capacitor configuration
@@ -255,7 +238,7 @@ jobs:
           path: ${{ env.FINAL_APK }}
           retention-days: 30
 
-      - name: Publish GitHub Release with APK & OTA bundle assets
+      - name: Publish GitHub Release with APK & silent auto-update bundle
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('v{0}.{1}', env.VERSION_NAME, env.VERSION_CODE) }}
@@ -264,7 +247,6 @@ jobs:
           files: |
             ${{ env.FINAL_APK }}
             ota-bundle.zip
-            ota-manifest.json
           fail_on_unmatched_files: true
           generate_release_notes: true
           make_latest: true
@@ -272,15 +254,15 @@ jobs:
       - name: Write build summary
         run: |
           {
-            echo "## Picture Perfect Android APK & OTA Bundle Ready"
+            echo "## Picture Perfect Android APK Ready"
             echo "- **APK File:** \`${FINAL_APK}\`"
-            echo "- **OTA Bundle:** \`ota-bundle.zip\` + \`ota-manifest.json\` (automatically downloaded in-app via Settings → OTA Updates)"
+            echo "- **Auto-Update Bundle:** \`ota-bundle.zip\` (applied silently in the background when a newer version is released)"
             echo "- **Download:** Open **Releases → Assets** in this repository or download from the **Artifacts** section below."
             echo "- **Package ID:** \`${APP_ID}\`"
             echo "- **Version Code:** \`${VERSION_CODE}\`"
             if [ -n "$LIVE_URL" ]; then
-              echo "- **Update Mode:** Live URL + In-App OTA (\`${LIVE_URL}\`)"
+              echo "- **Mode:** Live URL (\`${LIVE_URL}\`)"
             else
-              echo "- **Update Mode:** Native In-App OTA Updates via GitHub Releases (\`@capgo/capacitor-updater\`) + Offline Bundled Assets"
+              echo "- **Mode:** Offline Bundled Assets + Silent Background Auto-Update"
             fi
           } >> "$GITHUB_STEP_SUMMARY"

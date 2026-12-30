@@ -25,13 +25,7 @@ import {
 } from './data/storyData';
 import { sound } from './utils/sound';
 import { MusicTrackId, music } from './utils/music';
-import {
-  OtaState,
-  getDismissedReleaseKey,
-  getReleaseKey,
-  otaUpdater,
-  setDismissedReleaseKey,
-} from './utils/otaUpdater';
+import { autoUpdater } from './utils/autoUpdater';
 import { CoinIcon, HeartIcon } from './components/GameIcons';
 import { ROW_LABELS, THEME_STYLE, getUnifiedItemMeta } from './components/ScenarioIcons';
 import { RocketGrid } from './components/RocketGrid';
@@ -41,7 +35,6 @@ import { StoryMode } from './components/StoryMode';
 import {
   HowToPlayModal,
   LevelSelectModal,
-  OtaUpdateBanner,
   OutOfHeartsModal,
   SettingsModal,
   StarIcon,
@@ -230,18 +223,27 @@ export default function App() {
   const [previewTrackId, setPreviewTrackId] = useState<MusicTrackId | null>(null);
   const [storyProgress, setStoryProgress] = useState<StoryProgress>(() => loadStoryProgress());
   const [storyMusicTheme, setStoryMusicTheme] = useState<ScenarioTheme>('drawer');
-  const [otaState, setOtaState] = useState<OtaState>(() => otaUpdater.getState());
-  const [dismissedOtaKey, setDismissedOtaKey] = useState<string>(() => getDismissedReleaseKey());
 
   const timersRef = useRef<number[]>([]);
 
+  // Clean up any old service worker & start silent background auto-updater (no popups)
   useEffect(() => {
-    const unsub = otaUpdater.subscribe((next) => {
-      setOtaState(next);
-    });
-    void otaUpdater.init();
-    return unsub;
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => {
+          regs.forEach((reg) => {
+            void reg.unregister();
+          });
+        })
+        .catch(() => {});
+    }
+    void autoUpdater.init();
   }, []);
+
+  useEffect(() => {
+    autoUpdater.setSafeToReload(gameState === 'TITLE_MENU');
+  }, [gameState]);
 
   useEffect(() => {
     saveStoryProgress(storyProgress);
@@ -1120,42 +1122,6 @@ export default function App() {
       ? `Ch. ${storyProgress.highestChapter}/${STORY_CHAPTERS.length}`
       : '6 Chapters';
 
-  const handleCheckOta = () => {
-    sound.tap();
-    void otaUpdater.checkForUpdates(false);
-  };
-
-  const handleInstallOta = () => {
-    sound.tap();
-    void otaUpdater.applyUpdate();
-  };
-
-  const handleSaveOtaSource = (source: string) => {
-    sound.tap();
-    otaUpdater.setCustomSource(source);
-  };
-
-  const availableOtaKey = getReleaseKey(otaState.availableRelease);
-  const isOtaBusy = otaState.status === 'downloading' || otaState.status === 'installing';
-  const showOtaBanner =
-    isOtaBusy ||
-    (otaState.status === 'available' &&
-      Boolean(availableOtaKey) &&
-      availableOtaKey !== dismissedOtaKey);
-
-  const otaBannerElement = showOtaBanner && (
-    <OtaUpdateBanner
-      otaState={otaState}
-      onInstall={handleInstallOta}
-      onDismiss={() => {
-        if (availableOtaKey) {
-          setDismissedReleaseKey(availableOtaKey);
-          setDismissedOtaKey(availableOtaKey);
-        }
-      }}
-    />
-  );
-
   if (gameState === 'TITLE_MENU') {
     return (
       <>
@@ -1212,15 +1178,10 @@ export default function App() {
               setPreviewTrackId(id);
             }}
             onOpenHowToPlay={() => setShowHowToPlay(true)}
-            otaState={otaState}
-            onCheckOtaUpdate={handleCheckOta}
-            onInstallOtaUpdate={handleInstallOta}
-            onSaveOtaSource={handleSaveOtaSource}
             onClose={() => setShowSettings(false)}
           />
         )}
         {showHowToPlay && <HowToPlayModal onClose={() => setShowHowToPlay(false)} />}
-        {otaBannerElement}
       </>
     );
   }
@@ -1287,15 +1248,10 @@ export default function App() {
             }}
             onOpenHowToPlay={() => setShowHowToPlay(true)}
             onGoHome={handleGoHome}
-            otaState={otaState}
-            onCheckOtaUpdate={handleCheckOta}
-            onInstallOtaUpdate={handleInstallOta}
-            onSaveOtaSource={handleSaveOtaSource}
             onClose={() => setShowSettings(false)}
           />
         )}
         {showHowToPlay && <HowToPlayModal onClose={() => setShowHowToPlay(false)} />}
-        {otaBannerElement}
       </>
     );
   }
@@ -1555,10 +1511,6 @@ export default function App() {
             onOpenHowToPlay={() => setShowHowToPlay(true)}
             onRestartLevel={() => startLevel(level.id, true)}
             onGoHome={handleGoHome}
-            otaState={otaState}
-            onCheckOtaUpdate={handleCheckOta}
-            onInstallOtaUpdate={handleInstallOta}
-            onSaveOtaSource={handleSaveOtaSource}
             onClose={() => setShowSettings(false)}
           />
         )}
@@ -1600,8 +1552,6 @@ export default function App() {
           onGoHome={handleGoHome}
         />
       )}
-
-      {otaBannerElement}
     </div>
   );
 }
