@@ -8,7 +8,13 @@ export type ScenarioTheme =
   | 'pet'
   | 'portal'
   | 'profile'
-  | 'museum';
+  | 'museum'
+  | 'ring'
+  | 'food'
+  | 'cake'
+  | 'kiosk'
+  | 'company'
+  | 'animal';
 
 export type RowId =
   // Rocket scenario
@@ -62,7 +68,37 @@ export type RowId =
   | 'galleryColor'
   | 'artifact'
   | 'era'
-  | 'displayCase';
+  | 'displayCase'
+  // Ring Designs scenario
+  | 'ringBand'
+  | 'ringGem'
+  | 'ringMotif'
+  | 'ringBox'
+  // World Food scenario
+  | 'dish'
+  | 'cuisine'
+  | 'flavor'
+  | 'sideDish'
+  // Cake Designs scenario
+  | 'cakeFlavor'
+  | 'frosting'
+  | 'cakeTopper'
+  | 'cakeShape'
+  // Street Kiosk / Stick Snacks scenario
+  | 'kioskCanopy'
+  | 'kioskStick'
+  | 'kioskDrink'
+  | 'kioskZone'
+  // Company Profiles scenario
+  | 'companyLogo'
+  | 'industry'
+  | 'hqCity'
+  | 'companyPerk'
+  // Wild Animals scenario
+  | 'wildAnimal'
+  | 'habitat'
+  | 'animalDiet'
+  | 'animalTrait';
 
 export type ColorId = 'white' | 'red' | 'blue' | 'purple' | 'yellow' | 'green';
 
@@ -130,6 +166,41 @@ export type ArtifactId = 'fossil' | 'mask' | 'vase' | 'relicCrown' | 'scroll' | 
 export type EraId = 'prehistoric' | 'ancient' | 'medieval' | 'vintage' | 'future';
 export type DisplayCaseId = 'dome' | 'velvet' | 'vault' | 'frame' | 'pedestal';
 
+// Ring Designs scenario items
+export type RingBandId = 'goldBand' | 'silverBand' | 'roseBand' | 'platinumBand' | 'onyxBand';
+export type RingGemId = 'diamond' | 'rubyGem' | 'sapphireGem' | 'emeraldGem' | 'pearlGem';
+export type RingMotifId = 'heartMotif' | 'floralMotif' | 'crownMotif' | 'infinityMotif' | 'starMotif';
+export type RingBoxId = 'velvetRed' | 'velvetNavy' | 'velvetTeal' | 'velvetCream' | 'velvetPlum';
+
+// World Food scenario items
+export type DishId = 'ramen' | 'pizza' | 'taco' | 'sushi' | 'burger';
+export type CuisineId = 'japanese' | 'italian' | 'mexican' | 'filipino' | 'korean';
+export type FlavorId = 'spicy' | 'savory' | 'sweetGlaze' | 'tangy' | 'smoky';
+export type SideDishId = 'fries' | 'dumpling' | 'salad' | 'springRoll' | 'soupBowl';
+
+// Cake Designs scenario items
+export type CakeFlavorId = 'vanillaCake' | 'chocoCake' | 'berryCake' | 'matchaCake' | 'ubeCake';
+export type FrostingId = 'buttercream' | 'chocoDrip' | 'fondant' | 'whipped' | 'ombreFrost';
+export type CakeTopperId = 'candles' | 'berryCrown' | 'macarons' | 'chocoCurls' | 'sugarFlowers';
+export type CakeShapeId = 'roundCake' | 'heartCake' | 'twoTier' | 'squareCake' | 'ribbonCake';
+
+// Street Kiosk / Stick Snacks scenario items
+export type KioskStickId = 'bbqStick' | 'corndog' | 'fishball' | 'yakitori' | 'waffleStick';
+export type KioskDrinkId = 'milkTea' | 'lemonade' | 'mangoShake' | 'icedCoffee' | 'melonCooler';
+export type KioskZoneId = 'plazaSpot' | 'boardwalkSpot' | 'nightMarket' | 'parkGate' | 'stationSpot';
+
+// Company Profiles scenario items
+export type CompanyLogoId = 'boltCorp' | 'leafCorp' | 'orbitCorp' | 'shieldCorp' | 'prismCorp';
+export type IndustryId = 'techInd' | 'financeInd' | 'mediaInd' | 'energyInd' | 'logisticsInd';
+export type HqCityId = 'tokyoHQ' | 'londonHQ' | 'newYorkHQ' | 'manilaHQ' | 'berlinHQ';
+export type CompanyPerkId = 'rooftopPerk' | 'labPerk' | 'cafePerk' | 'gymPerk' | 'studioPerk';
+
+// Wild Animals scenario items
+export type WildAnimalId = 'lion' | 'panda' | 'penguin' | 'elephant' | 'foxWild';
+export type HabitatId = 'savanna' | 'bambooWoods' | 'arcticIce' | 'rainforest' | 'meadow';
+export type AnimalDietId = 'bambooDiet' | 'fishDiet' | 'berriesDiet' | 'leavesDiet' | 'steakDiet';
+export type AnimalTraitId = 'fastRunner' | 'swimmer' | 'climber' | 'nocturnal' | 'packLeader';
+
 export type CellValue =
   | ColorId
   | AstronautId
@@ -167,7 +238,30 @@ export type CellValue =
   | AchievementId
   | ArtifactId
   | EraId
-  | DisplayCaseId;
+  | DisplayCaseId
+  | RingBandId
+  | RingGemId
+  | RingMotifId
+  | RingBoxId
+  | DishId
+  | CuisineId
+  | FlavorId
+  | SideDishId
+  | CakeFlavorId
+  | FrostingId
+  | CakeTopperId
+  | CakeShapeId
+  | KioskStickId
+  | KioskDrinkId
+  | KioskZoneId
+  | CompanyLogoId
+  | IndustryId
+  | HqCityId
+  | CompanyPerkId
+  | WildAnimalId
+  | HabitatId
+  | AnimalDietId
+  | AnimalTraitId;
 
 /** Single-object cell or diagonally split 2-object duo cell */
 export type CellSolution = CellValue | [CellValue, CellValue];

@@ -138,16 +138,16 @@ export const GameHub: React.FC<GameHubProps> = ({
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] font-extrabold text-[#5A6F80] tabular-nums">
                   <span>{TOTAL_LEVELS} levels</span>
                   <span aria-hidden="true">·</span>
-                  <span>10 worlds</span>
+                  <span>16 worlds</span>
                   <span aria-hidden="true">·</span>
                   <span className="text-[#0D6E6E]">
                     {ppStats.solved}/{TOTAL_LEVELS} solved
                   </span>
                 </div>
                 <p className="mt-3.5 text-[14.5px] font-bold text-[#4C5F70] leading-relaxed">
-                  Visual logic-grid deduction across Space Rockets, Architects,
-                  Cafés, Potions, Places, Desk Drawers, Pet Costumes, Portals,
-                  Life Profiles, and Museums.
+                  Visual logic-grid deduction across Ring Designs, World Food,
+                  Cake Designs, Market Kiosks, Companies, Wild Animals, Rockets,
+                  Desk Drawers, Portals, Life Profiles &amp; more.
                 </p>
               </div>
 

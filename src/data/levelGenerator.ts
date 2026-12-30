@@ -412,6 +412,222 @@ const BLUEPRINTS: Record<ScenarioTheme, ScenarioBlueprint> = {
       'Centuries Hall',
     ],
   },
+  ring: {
+    theme: 'ring',
+    themeLabel: 'Ring Designs',
+    colPrefix: 'Ring',
+    colStyle: 'number',
+    subjectNoun: 'ring',
+    splitRow: 'ringMotif',
+    rows4: ['ringBand', 'ringGem', 'ringMotif', 'ringBox'],
+    rows5: ['ringBand', 'ringGem', 'ringMotif', 'ringBox'],
+    pools: {
+      ringBand: ['goldBand', 'silverBand', 'roseBand', 'platinumBand', 'onyxBand'],
+      ringGem: ['diamond', 'rubyGem', 'sapphireGem', 'emeraldGem', 'pearlGem'],
+      ringMotif: ['heartMotif', 'floralMotif', 'crownMotif', 'infinityMotif', 'starMotif'],
+      ringBox: ['velvetRed', 'velvetNavy', 'velvetTeal', 'velvetCream', 'velvetPlum'],
+    },
+    titles: [
+      'Velvet Tray',
+      'Gemstone Showcase',
+      'Atelier Bench',
+      'Crown Jewels',
+      'Engraver Studio',
+      'Sparkle Row',
+      'Goldsmith Cases',
+      'Signet Display',
+      'Heirloom Collection',
+      'Diamond Window',
+    ],
+    hardTitles: [
+      'Royal Jeweler Vault',
+      'Grand Diamond Gala',
+      'Master Goldsmith',
+      'Imperial Ring Box',
+      'Starlight Gems',
+      'Jewelers Finale',
+    ],
+  },
+  food: {
+    theme: 'food',
+    themeLabel: 'World Food',
+    colPrefix: 'Plate',
+    colStyle: 'number',
+    subjectNoun: 'meal',
+    splitRow: 'sideDish',
+    rows4: ['dish', 'cuisine', 'flavor', 'sideDish'],
+    rows5: ['dish', 'cuisine', 'flavor', 'sideDish'],
+    pools: {
+      dish: ['ramen', 'pizza', 'taco', 'sushi', 'burger'],
+      cuisine: ['japanese', 'italian', 'mexican', 'filipino', 'korean'],
+      flavor: ['spicy', 'savory', 'sweetGlaze', 'tangy', 'smoky'],
+      sideDish: ['fries', 'dumpling', 'salad', 'springRoll', 'soupBowl'],
+    },
+    titles: [
+      'Tasting Table',
+      'Chef Specials',
+      'Street Feast',
+      'Kitchen Pass',
+      'Spice Route',
+      'Dinner Tray',
+      'Flavor Flight',
+      'Bistro Orders',
+      'Global Kitchen',
+      'Savory Lineup',
+    ],
+    hardTitles: [
+      'Grand Food Festival',
+      'World Chef Finals',
+      'Five-Star Banquet',
+      'Midnight Kitchen',
+      'Culinary Gauntlet',
+      'Master Tasting',
+    ],
+  },
+  cake: {
+    theme: 'cake',
+    themeLabel: 'Cake Designs',
+    colPrefix: 'Cake',
+    colStyle: 'letter',
+    subjectNoun: 'cake',
+    splitRow: 'cakeTopper',
+    rows4: ['cakeFlavor', 'frosting', 'cakeTopper', 'cakeShape'],
+    rows5: ['cakeFlavor', 'frosting', 'cakeTopper', 'cakeShape'],
+    pools: {
+      cakeFlavor: ['vanillaCake', 'chocoCake', 'berryCake', 'matchaCake', 'ubeCake'],
+      frosting: ['buttercream', 'chocoDrip', 'fondant', 'whipped', 'ombreFrost'],
+      cakeTopper: ['candles', 'berryCrown', 'macarons', 'chocoCurls', 'sugarFlowers'],
+      cakeShape: ['roundCake', 'heartCake', 'twoTier', 'squareCake', 'ribbonCake'],
+    },
+    titles: [
+      'Frosting Table',
+      'Bakery Window',
+      'Sweet Tiers',
+      'Birthday Orders',
+      'Piping Studio',
+      'Velvet Sponge',
+      'Party Stand',
+      'Sugar Craft',
+      'Celebration Row',
+      'Glaze Counter',
+    ],
+    hardTitles: [
+      'Grand Bake-Off',
+      'Royal Wedding Tiers',
+      'Master Patissier',
+      'Cake Showdown',
+      'Pastry Championship',
+      'Sugar Art Gala',
+    ],
+  },
+  kiosk: {
+    theme: 'kiosk',
+    themeLabel: 'Market Kiosks',
+    colPrefix: 'Kiosk',
+    colStyle: 'number',
+    subjectNoun: 'kiosk',
+    splitRow: 'kioskStick',
+    rows4: ['kioskCanopy', 'kioskStick', 'kioskDrink', 'kioskZone'],
+    rows5: ['kioskCanopy', 'kioskStick', 'kioskDrink', 'kioskZone'],
+    pools: {
+      kioskCanopy: ['red', 'yellow', 'blue', 'green', 'purple', 'white'],
+      kioskStick: ['bbqStick', 'corndog', 'fishball', 'yakitori', 'waffleStick'],
+      kioskDrink: ['milkTea', 'lemonade', 'mangoShake', 'icedCoffee', 'melonCooler'],
+      kioskZone: ['plazaSpot', 'boardwalkSpot', 'nightMarket', 'parkGate', 'stationSpot'],
+    },
+    titles: [
+      'Skewer Alley',
+      'Lantern Stalls',
+      'Boardwalk Bites',
+      'Snack Corner',
+      'Evening Kiosks',
+      'Sizzle Stand',
+      'Plaza Carts',
+      'Street Treats',
+      'Canopy Row',
+      'Quick Bites',
+    ],
+    hardTitles: [
+      'Grand Night Market',
+      'Festival Strip',
+      'Weekend Bazaar',
+      'Boardwalk Rush',
+      'Street Food Derby',
+      'Lantern Carnival',
+    ],
+  },
+  company: {
+    theme: 'company',
+    themeLabel: 'Companies',
+    colPrefix: 'Firm',
+    colStyle: 'letter',
+    subjectNoun: 'company',
+    splitRow: 'companyPerk',
+    rows4: ['companyLogo', 'industry', 'hqCity', 'companyPerk'],
+    rows5: ['companyLogo', 'industry', 'hqCity', 'companyPerk'],
+    pools: {
+      companyLogo: ['boltCorp', 'leafCorp', 'orbitCorp', 'shieldCorp', 'prismCorp'],
+      industry: ['techInd', 'financeInd', 'mediaInd', 'energyInd', 'logisticsInd'],
+      hqCity: ['tokyoHQ', 'londonHQ', 'newYorkHQ', 'manilaHQ', 'berlinHQ'],
+      companyPerk: ['rooftopPerk', 'labPerk', 'cafePerk', 'gymPerk', 'studioPerk'],
+    },
+    titles: [
+      'Startup Row',
+      'Skyline Towers',
+      'Founder Directory',
+      'Venture Plaza',
+      'Tech Corridor',
+      'Global Offices',
+      'Boardroom Brief',
+      'Innovation Park',
+      'HQ Showcase',
+      'Enterprise Block',
+    ],
+    hardTitles: [
+      'Global Summit',
+      'Fortune Showcase',
+      'Executive Gauntlet',
+      'Mega Merger',
+      'World Trade Hub',
+      'Founders Finale',
+    ],
+  },
+  animal: {
+    theme: 'animal',
+    themeLabel: 'Wild Animals',
+    colPrefix: 'Zone',
+    colStyle: 'letter',
+    subjectNoun: 'animal',
+    splitRow: 'animalDiet',
+    rows4: ['wildAnimal', 'habitat', 'animalDiet', 'animalTrait'],
+    rows5: ['wildAnimal', 'habitat', 'animalDiet', 'animalTrait'],
+    pools: {
+      wildAnimal: ['lion', 'panda', 'penguin', 'elephant', 'foxWild'],
+      habitat: ['savanna', 'bambooWoods', 'arcticIce', 'rainforest', 'meadow'],
+      animalDiet: ['bambooDiet', 'fishDiet', 'berriesDiet', 'leavesDiet', 'steakDiet'],
+      animalTrait: ['fastRunner', 'swimmer', 'climber', 'nocturnal', 'packLeader'],
+    },
+    titles: [
+      'Safari Trail',
+      'Wildlife Sanctuary',
+      'Forest Watch',
+      'Arctic Crossing',
+      'Ranger Log',
+      'Habitat Loop',
+      'Wild Tracks',
+      'Nature Reserve',
+      'Canyon Lookout',
+      'Sanctuary Map',
+    ],
+    hardTitles: [
+      'Grand Wildlife Park',
+      'Expedition Reserve',
+      'Apex Sanctuary',
+      'Wild Kingdom',
+      'Master Tracker',
+      'Global Safari',
+    ],
+  },
 };
 
 const DURATION_DAYS: Record<DurationId, number> = {
@@ -508,7 +724,9 @@ function buildDeductiveSpatialClue(
     targetRow === 'barista' ||
     targetRow === 'alchemist' ||
     targetRow === 'profilePerson' ||
-    targetRow === 'petAnimal';
+    targetRow === 'petAnimal' ||
+    targetRow === 'companyLogo' ||
+    targetRow === 'wildAnimal';
 
   return !isSubjectRow && rng() < 0.5
     ? [
@@ -653,6 +871,54 @@ function buildChainedSameColClue(
       { type: 'text', value: '.' },
     ];
   }
+  if (theme === 'ring') {
+    return [
+      { type: 'item', row: targetRow, id: targetVal },
+      { type: 'text', value: ' is crafted on the same ring as ' },
+      { type: 'item', row: anchorRow, id: anchorVal },
+      { type: 'text', value: '.' },
+    ];
+  }
+  if (theme === 'food') {
+    return [
+      { type: 'item', row: targetRow, id: targetVal },
+      { type: 'text', value: ' is served on the same tray as ' },
+      { type: 'item', row: anchorRow, id: anchorVal },
+      { type: 'text', value: '.' },
+    ];
+  }
+  if (theme === 'cake') {
+    return [
+      { type: 'item', row: targetRow, id: targetVal },
+      { type: 'text', value: ' decorates the same cake as ' },
+      { type: 'item', row: anchorRow, id: anchorVal },
+      { type: 'text', value: '.' },
+    ];
+  }
+  if (theme === 'kiosk') {
+    return [
+      { type: 'item', row: targetRow, id: targetVal },
+      { type: 'text', value: ' is sold at the same kiosk as ' },
+      { type: 'item', row: anchorRow, id: anchorVal },
+      { type: 'text', value: '.' },
+    ];
+  }
+  if (theme === 'company') {
+    return [
+      { type: 'item', row: targetRow, id: targetVal },
+      { type: 'text', value: ' belongs to the same company as ' },
+      { type: 'item', row: anchorRow, id: anchorVal },
+      { type: 'text', value: '.' },
+    ];
+  }
+  if (theme === 'animal') {
+    return [
+      { type: 'item', row: targetRow, id: targetVal },
+      { type: 'text', value: ' matches the same animal as ' },
+      { type: 'item', row: anchorRow, id: anchorVal },
+      { type: 'text', value: '.' },
+    ];
+  }
   return [
     { type: 'item', row: targetRow, id: targetVal },
     { type: 'text', value: ' shares a shelf with ' },
@@ -666,6 +932,12 @@ const ALL_THEMES: ScenarioTheme[] = [
   'architect',
   'cafe',
   'potion',
+  'ring',
+  'food',
+  'cake',
+  'kiosk',
+  'company',
+  'animal',
   'places',
   'drawer',
   'pet',
@@ -685,22 +957,28 @@ const COLUMN_LABEL_VARIANTS: Record<ScenarioTheme, string[]> = {
   portal: ['Portal', 'Gate', 'Rift', 'Arch'],
   profile: ['Profile', 'Member', 'Bio', 'Resident'],
   museum: ['Case', 'Exhibit', 'Display', 'Pedestal'],
+  ring: ['Ring', 'Box', 'Jewel', 'Setting'],
+  food: ['Plate', 'Order', 'Tray', 'Course'],
+  cake: ['Cake', 'Stand', 'Tier', 'Box'],
+  kiosk: ['Kiosk', 'Stall', 'Cart', 'Stand'],
+  company: ['Firm', 'Office', 'Brand', 'HQ'],
+  animal: ['Zone', 'Den', 'Habitat', 'Trail'],
 };
 
 /**
  * Generates a 500-level theme schedule where:
- * - Levels 1..10 visit ALL 10 distinct worlds with zero repeats
- * - Every 10-level block visits all 10 worlds in a fresh shuffled order
- * - No scenario ever repeats within 6 levels (zero back-to-back or nearby repeats!)
+ * - Levels 1..16 visit ALL 16 distinct worlds with zero repeats
+ * - Every 16-level block visits all 16 worlds in a fresh shuffled order
+ * - No scenario ever repeats within 10 levels (zero back-to-back or nearby repeats!)
  */
 const THEME_SCHEDULE: ScenarioTheme[] = (() => {
   const rng = createRng(987654321);
-  const seq: ScenarioTheme[] = [...ALL_THEMES]; // Levels 1..10: all 10 worlds once!
-  const MIN_GAP = 6;
+  const seq: ScenarioTheme[] = [...ALL_THEMES]; // Levels 1..16: all 16 worlds once!
+  const MIN_GAP = 10;
 
   while (seq.length < 520) {
     let chosenBlock: ScenarioTheme[] | null = null;
-    for (let attempt = 0; attempt < 200; attempt++) {
+    for (let attempt = 0; attempt < 250; attempt++) {
       const candidate = shuffle(ALL_THEMES, rng);
       let ok = true;
       for (let i = 0; i < candidate.length; i++) {
@@ -723,7 +1001,7 @@ const THEME_SCHEDULE: ScenarioTheme[] = (() => {
       }
     }
     if (!chosenBlock) {
-      // Deterministic safe fallback: repeat previous block shifted by 0 (exact gap = 10!)
+      // Deterministic safe fallback: repeat previous block shifted by 0 (exact gap = 16!)
       chosenBlock = seq.slice(seq.length - ALL_THEMES.length);
     }
     seq.push(...chosenBlock);

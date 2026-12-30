@@ -85,7 +85,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         </div>
 
         <p className="mt-2 text-[15px] sm:text-[17px] font-bold text-[#526878] max-w-[580px] mx-auto leading-relaxed">
-          500 visual logic puzzles across 10 worlds — Space Rockets, Architects, Places, Desk Drawers, Pet Costumes, Portals, Life Profiles &amp; more. Finish each level to unlock the next!
+          500 visual logic puzzles across 16 worlds — Ring Designs, World Food, Cake Designs, Market Kiosks, Companies, Wild Animals, Space Rockets, Desk Drawers &amp; more. Finish each level to unlock the next!
         </p>
 
         {/* Primary Play Action */}
@@ -182,6 +182,12 @@ const THEME_ACCENT: Record<ScenarioTheme, string> = {
   portal: 'text-[#4338CA]',
   profile: 'text-[#15803D]',
   museum: 'text-[#B45309]',
+  ring: 'text-[#86198F]',
+  food: 'text-[#C2410C]',
+  cake: 'text-[#DB2777]',
+  kiosk: 'text-[#B45309]',
+  company: 'text-[#1E3A8A]',
+  animal: 'text-[#15803D]',
 };
 
 interface LevelSelectModalProps {
@@ -386,7 +392,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ onClose }) => (
 
       <div className="p-6 space-y-3.5 text-[14px] font-bold text-[#425563] leading-relaxed">
         <p>
-          <strong className="text-[#231F20]">1. 10 Worlds &amp; 500 Levels:</strong> Unlock levels one by one across Space Rockets, Architects, Places, Desk &amp; Drawers, Pet Costumes, Magic Portals, Life Profiles, Café, Potions, and Museum Exhibits. Every 5th level is a <strong>Hard</strong> challenge!
+          <strong className="text-[#231F20]">1. 16 Worlds &amp; 500 Levels:</strong> Unlock levels one by one across Ring Designs, World Food, Cake Designs, Market Kiosks, Companies, Wild Animals, Space Rockets, Architects, Places, Desk &amp; Drawers, Pet Costumes, Magic Portals, Life Profiles, Café, Potions, and Museum Exhibits. Every 5th level is a <strong>Hard</strong> challenge!
         </p>
         <p>
           <strong className="text-[#231F20]">2. Matching Borders & Split Squares:</strong> Squares with the same colored border and corner share the <strong>exact same answer</strong>. Diagonally split squares hold <strong>two objects</strong> — one in each half!

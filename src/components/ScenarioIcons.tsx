@@ -4,17 +4,26 @@ import {
   AchievementId,
   ActivityId,
   AlchemistId,
+  AnimalDietId,
+  AnimalTraitId,
   ArchitectPersonId,
   ArtifactId,
   AstronautId,
   BaristaId,
   BuildingId,
+  CakeFlavorId,
+  CakeShapeId,
+  CakeTopperId,
   CellValue,
   ColorId,
+  CompanyLogoId,
+  CompanyPerkId,
   CostumeId,
+  CuisineId,
   DeskGadgetId,
   DeskId,
   DestinationId,
+  DishId,
   DisplayCaseId,
   DrawerItemId,
   DrinkId,
@@ -24,21 +33,35 @@ import {
   EraId,
   ExperienceId,
   ExpressionId,
+  FlavorId,
+  FrostingId,
   GuardianId,
+  HabitatId,
+  HqCityId,
+  IndustryId,
   IngredientId,
+  KioskDrinkId,
+  KioskStickId,
+  KioskZoneId,
   PastryId,
   PetAnimalId,
   PlaceId,
   ProblemId,
   ProfilePersonId,
   RealmId,
+  RingBandId,
+  RingBoxId,
+  RingGemId,
+  RingMotifId,
   RowId,
   RuneId,
   ScenarioTheme,
+  SideDishId,
   SouvenirId,
   TransportId,
   TreatId,
   WeatherId,
+  WildAnimalId,
   WorkId,
 } from '../types/game';
 import {
@@ -62,6 +85,16 @@ import {
   LiveProfilePortrait,
   getExtendedItemMeta,
 } from './ExtendedWorldIcons';
+import {
+  LiveAnimalPortrait,
+  LiveCakePortrait,
+  LiveCompanyPortrait,
+  LiveFoodPortrait,
+  LiveKioskPortrait,
+  LiveRingPortrait,
+  MoreWorldCellGraphic,
+  getMoreWorldItemMeta,
+} from './MoreWorldIcons';
 
 export const THEME_STYLE: Record<
   ScenarioTheme,
@@ -165,6 +198,60 @@ export const THEME_STYLE: Record<
     levelPillHover: 'hover:bg-[#92400E]',
     accentText: 'text-[#B45309]',
   },
+  ring: {
+    wallpaperClass: 'ring-wallpaper',
+    headerBg: 'bg-[#F3E2F7]',
+    headerHighlightBg: 'bg-[#FCE7F3]',
+    headerBorder: 'border-[#D5B5DF]',
+    levelPillBg: 'bg-[#86198F]',
+    levelPillHover: 'hover:bg-[#701A75]',
+    accentText: 'text-[#86198F]',
+  },
+  food: {
+    wallpaperClass: 'food-wallpaper',
+    headerBg: 'bg-[#FCE8D4]',
+    headerHighlightBg: 'bg-[#FDE68A]',
+    headerBorder: 'border-[#DFBE9F]',
+    levelPillBg: 'bg-[#C2410C]',
+    levelPillHover: 'hover:bg-[#9A3412]',
+    accentText: 'text-[#C2410C]',
+  },
+  cake: {
+    wallpaperClass: 'cake-wallpaper',
+    headerBg: 'bg-[#FCE1E9]',
+    headerHighlightBg: 'bg-[#FEF3C7]',
+    headerBorder: 'border-[#E1B4C3]',
+    levelPillBg: 'bg-[#DB2777]',
+    levelPillHover: 'hover:bg-[#BE185D]',
+    accentText: 'text-[#DB2777]',
+  },
+  kiosk: {
+    wallpaperClass: 'kiosk-wallpaper',
+    headerBg: 'bg-[#FAEAD1]',
+    headerHighlightBg: 'bg-[#FDE68A]',
+    headerBorder: 'border-[#DAC09A]',
+    levelPillBg: 'bg-[#D97706]',
+    levelPillHover: 'hover:bg-[#B45309]',
+    accentText: 'text-[#B45309]',
+  },
+  company: {
+    wallpaperClass: 'company-wallpaper',
+    headerBg: 'bg-[#DFEAF5]',
+    headerHighlightBg: 'bg-[#DBEAFE]',
+    headerBorder: 'border-[#B6CBE0]',
+    levelPillBg: 'bg-[#1E3A8A]',
+    levelPillHover: 'hover:bg-[#1E40AF]',
+    accentText: 'text-[#1E3A8A]',
+  },
+  animal: {
+    wallpaperClass: 'animal-wallpaper',
+    headerBg: 'bg-[#E1F0DC]',
+    headerHighlightBg: 'bg-[#FEF0C7]',
+    headerBorder: 'border-[#B7D4AE]',
+    levelPillBg: 'bg-[#15803D]',
+    levelPillHover: 'hover:bg-[#166534]',
+    accentText: 'text-[#15803D]',
+  },
 };
 
 export const ROW_LABELS: Record<RowId, string> = {
@@ -210,6 +297,30 @@ export const ROW_LABELS: Record<RowId, string> = {
   artifact: 'Artifact',
   era: 'Era',
   displayCase: 'Display',
+  ringBand: 'Band',
+  ringGem: 'Gemstone',
+  ringMotif: 'Design',
+  ringBox: 'Ring Box',
+  dish: 'Dish',
+  cuisine: 'Cuisine',
+  flavor: 'Flavor',
+  sideDish: 'Side Dish',
+  cakeFlavor: 'Flavor',
+  frosting: 'Frosting',
+  cakeTopper: 'Topper',
+  cakeShape: 'Shape',
+  kioskCanopy: 'Canopy',
+  kioskStick: 'On a Stick',
+  kioskDrink: 'Drink',
+  kioskZone: 'Spot',
+  companyLogo: 'Company',
+  industry: 'Industry',
+  hqCity: 'HQ City',
+  companyPerk: 'Office Perk',
+  wildAnimal: 'Animal',
+  habitat: 'Habitat',
+  animalDiet: 'Food',
+  animalTrait: 'Trait',
 };
 
 // ============================================================================
@@ -344,7 +455,8 @@ export function getUnifiedItemMeta(
     case 'flask':
     case 'noteColor':
     case 'portalGlow':
-    case 'galleryColor': {
+    case 'galleryColor':
+    case 'kioskCanopy': {
       const m = COLOR_META[value as ColorId];
       return { name: m.name, textHex: m.textHex };
     }
@@ -389,7 +501,7 @@ export function getUnifiedItemMeta(
     case 'effect':
       return EFFECT_META[value as EffectId];
     default: {
-      const ext = getExtendedItemMeta(row, value);
+      const ext = getExtendedItemMeta(row, value) ?? getMoreWorldItemMeta(row, value);
       if (ext) return ext;
       return { name: String(value), textHex: '#231F20' };
     }
@@ -918,6 +1030,7 @@ export const UnifiedCellGraphic: React.FC<{
     case 'noteColor':
     case 'portalGlow':
     case 'galleryColor':
+    case 'kioskCanopy':
       return <ColorDiscIcon id={value as ColorId} size={size} />;
     case 'astronaut':
       return <AstronautFaceIcon id={value as AstronautId} size={size + 2} />;
@@ -947,6 +1060,30 @@ export const UnifiedCellGraphic: React.FC<{
       return <IngredientIcon id={value as IngredientId} size={size} />;
     case 'effect':
       return <EffectIcon id={value as EffectId} size={size} />;
+    case 'ringBand':
+    case 'ringGem':
+    case 'ringMotif':
+    case 'ringBox':
+    case 'dish':
+    case 'cuisine':
+    case 'flavor':
+    case 'sideDish':
+    case 'cakeFlavor':
+    case 'frosting':
+    case 'cakeTopper':
+    case 'cakeShape':
+    case 'kioskStick':
+    case 'kioskDrink':
+    case 'kioskZone':
+    case 'companyLogo':
+    case 'industry':
+    case 'hqCity':
+    case 'companyPerk':
+    case 'wildAnimal':
+    case 'habitat':
+    case 'animalDiet':
+    case 'animalTrait':
+      return <MoreWorldCellGraphic row={row} value={value} size={size} />;
     default:
       return <ExtendedCellGraphic row={row} value={value} size={size} />;
   }
@@ -1328,6 +1465,72 @@ export const LiveColumnPortrait: React.FC<{
           artifact={first('artifact') as ArtifactId | null}
           era={first('era') as EraId | null}
           displayCase={first('displayCase') as DisplayCaseId | null}
+          isCelebrating={isCelebrating}
+          colIndex={colIndex}
+        />
+      );
+    case 'ring':
+      return (
+        <LiveRingPortrait
+          ringBand={first('ringBand') as RingBandId | null}
+          ringGem={first('ringGem') as RingGemId | null}
+          ringMotif={first('ringMotif') as RingMotifId | null}
+          ringBox={first('ringBox') as RingBoxId | null}
+          isCelebrating={isCelebrating}
+          colIndex={colIndex}
+        />
+      );
+    case 'food':
+      return (
+        <LiveFoodPortrait
+          dish={first('dish') as DishId | null}
+          cuisine={first('cuisine') as CuisineId | null}
+          flavor={first('flavor') as FlavorId | null}
+          sideDish={first('sideDish') as SideDishId | null}
+          isCelebrating={isCelebrating}
+          colIndex={colIndex}
+        />
+      );
+    case 'cake':
+      return (
+        <LiveCakePortrait
+          cakeFlavor={first('cakeFlavor') as CakeFlavorId | null}
+          frosting={first('frosting') as FrostingId | null}
+          cakeTopper={first('cakeTopper') as CakeTopperId | null}
+          cakeShape={first('cakeShape') as CakeShapeId | null}
+          isCelebrating={isCelebrating}
+          colIndex={colIndex}
+        />
+      );
+    case 'kiosk':
+      return (
+        <LiveKioskPortrait
+          kioskCanopy={first('kioskCanopy') as ColorId | null}
+          kioskStick={first('kioskStick') as KioskStickId | null}
+          kioskDrink={first('kioskDrink') as KioskDrinkId | null}
+          kioskZone={first('kioskZone') as KioskZoneId | null}
+          isCelebrating={isCelebrating}
+          colIndex={colIndex}
+        />
+      );
+    case 'company':
+      return (
+        <LiveCompanyPortrait
+          companyLogo={first('companyLogo') as CompanyLogoId | null}
+          industry={first('industry') as IndustryId | null}
+          hqCity={first('hqCity') as HqCityId | null}
+          companyPerk={first('companyPerk') as CompanyPerkId | null}
+          isCelebrating={isCelebrating}
+          colIndex={colIndex}
+        />
+      );
+    case 'animal':
+      return (
+        <LiveAnimalPortrait
+          wildAnimal={first('wildAnimal') as WildAnimalId | null}
+          habitat={first('habitat') as HabitatId | null}
+          animalDiet={first('animalDiet') as AnimalDietId | null}
+          animalTrait={first('animalTrait') as AnimalTraitId | null}
           isCelebrating={isCelebrating}
           colIndex={colIndex}
         />
