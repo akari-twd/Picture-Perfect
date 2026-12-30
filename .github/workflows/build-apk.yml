@@ -95,7 +95,10 @@ jobs:
               },
               plugins: {
                 CapacitorUpdater: {
-                  autoUpdate: false
+                  autoUpdate: false,
+                  resetWhenUpdate: true,
+                  autoDeleteFailed: true,
+                  autoDeletePrevious: true
                 }
               }
             };
@@ -247,6 +250,7 @@ jobs:
           files: |
             ${{ env.FINAL_APK }}
             ota-bundle.zip
+            dist/version.json
           fail_on_unmatched_files: true
           generate_release_notes: true
           make_latest: true
