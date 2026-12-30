@@ -1,4 +1,4 @@
-import { ScenarioTheme } from '../types/game';
+import { PuzzleLevel, ScenarioTheme } from '../types/game';
 
 export interface StoryDialogueBeat {
   speaker: string;
@@ -7,20 +7,11 @@ export interface StoryDialogueBeat {
   text: string;
 }
 
-export interface StoryDeductionOption {
-  id: string;
-  label: string;
-  detail: string;
-  wrongHint: string;
-}
-
-export interface StoryDeductionChallenge {
+export interface StoryChapterPuzzle {
   prompt: string;
-  clues: string[];
-  options: StoryDeductionOption[];
-  correctOptionId: string;
-  successNote: string;
   memoryTitle: string;
+  successNote: string;
+  level: PuzzleLevel;
 }
 
 export interface StoryEndingChoice {
@@ -42,7 +33,7 @@ export interface StoryChapter {
   musicTheme: ScenarioTheme;
   wallpaperClass: string;
   beats: StoryDialogueBeat[];
-  deduction?: StoryDeductionChallenge;
+  puzzle?: StoryChapterPuzzle;
   endingChoices?: StoryEndingChoice[];
 }
 
@@ -89,6 +80,654 @@ export function saveStoryProgress(progress: StoryProgress): void {
   }
 }
 
+const STORY_LEVEL_1: PuzzleLevel = {
+  id: 1,
+  theme: 'drawer',
+  themeLabel: 'Grandfather’s Studio',
+  title: 'The Empty Golden Album',
+  subtitle: 'Chapter 1 · Studio Workbench Investigation',
+  difficulty: 'Warmup',
+  columnNames: ['Workbench', 'Oak Desk', 'Photo Shelf'],
+  rows: ['desk', 'drawerItem', 'deskGadget'],
+  options: {
+    desk: ['ivory', 'oak', 'walnut'],
+    drawerItem: ['stamp', 'keys', 'notebook'],
+    deskGadget: ['mug', 'lamp', 'clock'],
+  },
+  solution: {
+    desk: ['oak', 'walnut', 'ivory'],
+    drawerItem: ['keys', 'notebook', 'stamp'],
+    deskGadget: ['lamp', 'clock', 'mug'],
+  },
+  initialRevealed: ['desk:0', 'drawerItem:2'],
+  locks: { 'deskGadget:2': 4 },
+  maxHearts: 3,
+  rewardCoins: 60,
+  clues: [
+    {
+      id: 'st1-c1',
+      tokens: [
+        { type: 'text', value: 'Mina’s ' },
+        { type: 'item', row: 'deskGadget', id: 'lamp' },
+        { type: 'text', value: ' shines over Grandfather’s ' },
+        { type: 'item', row: 'desk', id: 'oak' },
+        { type: 'text', value: ' studio bench.' },
+      ],
+      helpsCells: ['desk:0', 'deskGadget:0'],
+    },
+    {
+      id: 'st1-c2',
+      tokens: [
+        { type: 'text', value: 'The ' },
+        { type: 'item', row: 'drawerItem', id: 'keys' },
+        { type: 'text', value: ' beside the Golden Camera sit under the ' },
+        { type: 'item', row: 'deskGadget', id: 'lamp' },
+        { type: 'text', value: '.' },
+      ],
+      helpsCells: ['drawerItem:0', 'deskGadget:0'],
+    },
+    {
+      id: 'st1-c3',
+      tokens: [
+        { type: 'text', value: 'Grandfather’s clue ' },
+        { type: 'item', row: 'drawerItem', id: 'notebook' },
+        { type: 'text', value: ' lies right between ' },
+        { type: 'item', row: 'drawerItem', id: 'keys' },
+        { type: 'text', value: ' and ' },
+        { type: 'item', row: 'drawerItem', id: 'stamp' },
+        { type: 'text', value: '.' },
+      ],
+      helpsCells: ['drawerItem:0', 'drawerItem:1', 'drawerItem:2'],
+    },
+    {
+      id: 'st1-c4',
+      tokens: [
+        { type: 'text', value: 'The ' },
+        { type: 'item', row: 'desk', id: 'walnut' },
+        { type: 'text', value: ' desk holds Grandfather’s ' },
+        { type: 'item', row: 'drawerItem', id: 'notebook' },
+        { type: 'text', value: '.' },
+      ],
+      helpsCells: ['desk:1', 'drawerItem:1'],
+    },
+    {
+      id: 'st1-c5',
+      tokens: [
+        { type: 'text', value: 'The ticking ' },
+        { type: 'item', row: 'deskGadget', id: 'clock' },
+        { type: 'text', value: ' sits immediately right of the ' },
+        { type: 'item', row: 'deskGadget', id: 'lamp' },
+        { type: 'text', value: '.' },
+      ],
+      helpsCells: ['deskGadget:0', 'deskGadget:1'],
+    },
+  ],
+};
+
+const STORY_LEVEL_2: PuzzleLevel = {
+  id: 2,
+  theme: 'kiosk',
+  themeLabel: 'Lantern Street Night Market',
+  title: 'Whispers at the Night Kiosk',
+  subtitle: 'Chapter 2 · Night Market Trail',
+  difficulty: 'Standard',
+  columnNames: ["Marco's Grill", 'Lantern Cart', 'Velvet Stand', 'Bakery Booth'],
+  rows: ['kioskCanopy', 'kioskStick', 'kioskDrink', 'kioskZone'],
+  options: {
+    kioskCanopy: ['purple', 'blue', 'red', 'yellow'],
+    kioskStick: ['corndog', 'bbqStick', 'waffleStick', 'yakitori'],
+    kioskDrink: ['icedCoffee', 'mangoShake', 'lemonade', 'milkTea'],
+    kioskZone: ['parkGate', 'boardwalkSpot', 'nightMarket', 'plazaSpot'],
+  },
+  solution: {
+    kioskCanopy: ['red', 'yellow', 'purple', 'blue'],
+    kioskStick: ['bbqStick', 'yakitori', 'waffleStick', 'corndog'],
+    kioskDrink: ['lemonade', 'milkTea', 'mangoShake', 'icedCoffee'],
+    kioskZone: ['nightMarket', 'plazaSpot', 'parkGate', 'boardwalkSpot'],
+  },
+  initialRevealed: ['kioskCanopy:0', 'kioskZone:3'],
+  locks: { 'kioskStick:2': 6, 'kioskDrink:3': 10 },
+  maxHearts: 3,
+  rewardCoins: 65,
+  clues: [
+    {
+      id: 'st2-c1',
+      tokens: [
+        { type: 'text', value: 'Chef Marco grills smoky ' },
+        { type: 'item', row: 'kioskStick', id: 'bbqStick' },
+        { type: 'text', value: ' under the ' },
+        { type: 'item', row: 'kioskCanopy', id: 'red' },
+        { type: 'text', value: ' canopy.' },
+      ],
+      helpsCells: ['kioskCanopy:0', 'kioskStick:0'],
+    },
+    {
+      id: 'st2-c2',
+      tokens: [
+        { type: 'text', value: 'The glowing ' },
+        { type: 'item', row: 'kioskZone', id: 'nightMarket' },
+        { type: 'text', value: ' sign hangs right over ' },
+        { type: 'item', row: 'kioskStick', id: 'bbqStick' },
+        { type: 'text', value: '.' },
+      ],
+      helpsCells: ['kioskStick:0', 'kioskZone:0'],
+    },
+    {
+      id: 'st2-c3',
+      tokens: [
+        { type: 'text', value: 'The navy-coated traveler bought ' },
+        { type: 'item', row: 'kioskDrink', id: 'lemonade' },
+        { type: 'text', value: ' at the ' },
+        { type: 'item', row: 'kioskZone', id: 'nightMarket' },
+        { type: 'text', value: ' grill.' },
+      ],
+      helpsCells: ['kioskZone:0', 'kioskDrink:0'],
+    },
+    {
+      id: 'st2-c4',
+      tokens: [
+        { type: 'text', value: 'The ' },
+        { type: 'item', row: 'kioskCanopy', id: 'yellow' },
+        { type: 'text', value: ' lantern cart stands immediately right of ' },
+        { type: 'item', row: 'kioskCanopy', id: 'red' },
+        { type: 'text', value: '.' },
+      ],
+      helpsCells: ['kioskCanopy:0', 'kioskCanopy:1'],
+    },
+    {
+      id: 'st2-c5',
+      tokens: [
+        { type: 'text', value: 'Sweet ' },
+        { type: 'item', row: 'kioskDrink', id: 'milkTea' },
+        { type: 'text', value: ' is poured under the ' },
+        { type: 'item', row: 'kioskCanopy', id: 'yellow' },
+        { type: 'text', value: ' awning.' },
+      ],
+      helpsCells: ['kioskCanopy:1', 'kioskDrink:1'],
+    },
+    {
+      id: 'st2-c6',
+      tokens: [
+        { type: 'item', row: 'kioskStick', id: 'yakitori' },
+        { type: 'text', value: ' sizzles right beside ' },
+        { type: 'item', row: 'kioskDrink', id: 'milkTea' },
+        { type: 'text', value: '.' },
+      ],
+      helpsCells: ['kioskDrink:1', 'kioskStick:1'],
+    },
+    {
+      id: 'st2-c7',
+      tokens: [
+        { type: 'text', value: 'The ' },
+        { type: 'item', row: 'kioskZone', id: 'plazaSpot' },
+        { type: 'text', value: ' lantern post lights up the ' },
+        { type: 'item', row: 'kioskStick', id: 'yakitori' },
+        { type: 'text', value: ' cart.' },
+      ],
+      helpsCells: ['kioskStick:1', 'kioskZone:1'],
+    },
+    {
+      id: 'st2-c8',
+      tokens: [
+        { type: 'text', value: 'The ' },
+        { type: 'item', row: 'kioskCanopy', id: 'purple' },
+        { type: 'text', value: ' velvet stand where the Polaroid fell is immediately right of ' },
+        { type: 'item', row: 'kioskZone', id: 'plazaSpot' },
+        { type: 'text', value: '.' },
+      ],
+      helpsCells: ['kioskZone:1', 'kioskCanopy:2'],
+    },
+    {
+      id: 'st2-c9',
+      tokens: [
+        { type: 'text', value: 'The ' },
+        { type: 'item', row: 'kioskZone', id: 'parkGate' },
+        { type: 'text', value: ' archway stands behind the ' },
+        { type: 'item', row: 'kioskCanopy', id: 'purple' },
+        { type: 'text', value: ' canopy.' },
+      ],
+      helpsCells: ['kioskCanopy:2', 'kioskZone:2'],
+    },
+    {
+      id: 'st2-c10',
+      tokens: [
+        { type: 'text', value: 'The traveler sipped ' },
+        { type: 'item', row: 'kioskDrink', id: 'mangoShake' },
+        { type: 'text', value: ' near ' },
+        { type: 'item', row: 'kioskZone', id: 'parkGate' },
+        { type: 'text', value: '.' },
+      ],
+      helpsCells: ['kioskZone:2', 'kioskDrink:2'],
+    },
+    {
+      id: 'st2-c11',
+      tokens: [
+        { type: 'text', value: 'Crispy ' },
+        { type: 'item', row: 'kioskStick', id: 'corndog' },
+        { type: 'text', value: ' is served with ' },
+        { type: 'item', row: 'kioskDrink', id: 'icedCoffee' },
+        { type: 'text', value: ' at the Bakery Booth.' },
+      ],
+      helpsCells: ['kioskDrink:3', 'kioskStick:3'],
+    },
+  ],
+};
+
+const STORY_LEVEL_3: PuzzleLevel = {
+  id: 3,
+  theme: 'cafe',
+  themeLabel: 'Clocktower Café',
+  title: 'The Espresso Cipher',
+  subtitle: 'Chapter 3 · Sealed Café Order Chart',
+  difficulty: 'Standard',
+  columnNames: ['Window Bar', 'Clock Counter', 'Sunset Table', 'Pastry Case'],
+  rows: ['barista', 'apron', 'drink', 'pastry'],
+  options: {
+    barista: ['hana', 'devon', 'claire', 'mateo'],
+    apron: ['blue', 'red', 'yellow', 'green'],
+    drink: ['mocha', 'latte', 'matcha', 'espresso'],
+    pastry: ['tart', 'donut', 'croissant', 'muffin'],
+  },
+  solution: {
+    barista: ['claire', 'mateo', 'hana', 'devon'],
+    apron: ['red', 'green', 'yellow', 'blue'],
+    drink: ['latte', 'espresso', 'matcha', 'mocha'],
+    pastry: ['croissant', 'muffin', 'tart', 'donut'],
+  },
+  initialRevealed: ['barista:0', 'drink:3'],
+  locks: { 'pastry:0': 5, 'barista:3': 9 },
+  maxHearts: 3,
+  rewardCoins: 70,
+  clues: [
+    {
+      id: 'st3-c1',
+      tokens: [
+        { type: 'text', value: 'Head Barista ' },
+        { type: 'item', row: 'barista', id: 'claire' },
+        { type: 'text', value: ' wears a crimson ' },
+        { type: 'item', row: 'apron', id: 'red' },
+        { type: 'text', value: ' apron matching the wax seal.' },
+      ],
+      helpsCells: ['barista:0', 'apron:0'],
+    },
+    {
+      id: 'st3-c2',
+      tokens: [
+        { type: 'text', value: 'The mysterious regular ordered a warm ' },
+        { type: 'item', row: 'drink', id: 'latte' },
+        { type: 'text', value: ' from ' },
+        { type: 'item', row: 'barista', id: 'claire' },
+        { type: 'text', value: '.' },
+      ],
+      helpsCells: ['barista:0', 'drink:0'],
+    },
+    {
+      id: 'st3-c3',
+      tokens: [
+        { type: 'item', row: 'barista', id: 'mateo' },
+        { type: 'text', value: ' works immediately right of ' },
+        { type: 'item', row: 'barista', id: 'claire' },
+        { type: 'text', value: ' beneath the clock.' },
+      ],
+      helpsCells: ['barista:0', 'barista:1'],
+    },
+    {
+      id: 'st3-c4',
+      tokens: [
+        { type: 'item', row: 'barista', id: 'mateo' },
+        { type: 'text', value: ' wears the ' },
+        { type: 'item', row: 'apron', id: 'green' },
+        { type: 'text', value: ' apron at the Clock Counter.' },
+      ],
+      helpsCells: ['barista:1', 'apron:1'],
+    },
+    {
+      id: 'st3-c5',
+      tokens: [
+        { type: 'text', value: 'The 8:00 PM cipher ' },
+        { type: 'item', row: 'drink', id: 'espresso' },
+        { type: 'text', value: ' is pulled by the barista in ' },
+        { type: 'item', row: 'apron', id: 'green' },
+        { type: 'text', value: '.' },
+      ],
+      helpsCells: ['apron:1', 'drink:1'],
+    },
+    {
+      id: 'st3-c6',
+      tokens: [
+        { type: 'text', value: 'A golden ' },
+        { type: 'item', row: 'pastry', id: 'croissant' },
+        { type: 'text', value: ' sits beside the sealed envelope and ' },
+        { type: 'item', row: 'drink', id: 'latte' },
+        { type: 'text', value: '.' },
+      ],
+      helpsCells: ['drink:0', 'pastry:0'],
+    },
+    {
+      id: 'st3-c7',
+      tokens: [
+        { type: 'text', value: 'Sunset ' },
+        { type: 'item', row: 'drink', id: 'matcha' },
+        { type: 'text', value: ' is poured in a bright ' },
+        { type: 'item', row: 'apron', id: 'yellow' },
+        { type: 'text', value: ' apron.' },
+      ],
+      helpsCells: ['drink:2', 'apron:2'],
+    },
+    {
+      id: 'st3-c8',
+      tokens: [
+        { type: 'item', row: 'barista', id: 'hana' },
+        { type: 'text', value: ' whisks the ' },
+        { type: 'item', row: 'drink', id: 'matcha' },
+        { type: 'text', value: ' at Sunset Table.' },
+      ],
+      helpsCells: ['drink:2', 'barista:2'],
+    },
+    {
+      id: 'st3-c9',
+      tokens: [
+        { type: 'text', value: 'A berry ' },
+        { type: 'item', row: 'pastry', id: 'tart' },
+        { type: 'text', value: ' is plated at ' },
+        { type: 'item', row: 'barista', id: 'hana' },
+        { type: 'text', value: '’s table.' },
+      ],
+      helpsCells: ['barista:2', 'pastry:2'],
+    },
+    {
+      id: 'st3-c10',
+      tokens: [
+        { type: 'text', value: 'A glazed ' },
+        { type: 'item', row: 'pastry', id: 'donut' },
+        { type: 'text', value: ' pairs with ' },
+        { type: 'item', row: 'barista', id: 'devon' },
+        { type: 'text', value: '’s ' },
+        { type: 'item', row: 'drink', id: 'mocha' },
+        { type: 'text', value: '.' },
+      ],
+      helpsCells: ['barista:3', 'drink:3', 'pastry:3'],
+    },
+  ],
+};
+
+const STORY_LEVEL_4: PuzzleLevel = {
+  id: 4,
+  theme: 'museum',
+  themeLabel: 'Starlight Museum',
+  title: 'Midnight in the Starlight Museum',
+  subtitle: 'Chapter 4 · Starlit Pedestal Exhibits',
+  difficulty: 'Tricky',
+  columnNames: ['West Case', 'Center Dome', 'East Case', 'Stair Arch'],
+  rows: ['galleryColor', 'artifact', 'era', 'displayCase'],
+  options: {
+    galleryColor: ['blue', 'yellow', 'purple', 'red'],
+    artifact: ['meteor', 'fossil', 'relicCrown', 'vase'],
+    era: ['prehistoric', 'future', 'medieval', 'ancient'],
+    displayCase: ['dome', 'velvet', 'frame', 'pedestal'],
+  },
+  solution: {
+    galleryColor: ['yellow', 'red', 'purple', 'blue'],
+    artifact: ['relicCrown', 'vase', 'fossil', 'meteor'],
+    era: ['medieval', 'ancient', 'prehistoric', 'future'],
+    displayCase: ['velvet', 'pedestal', 'frame', 'dome'],
+  },
+  initialRevealed: ['artifact:0', 'galleryColor:3'],
+  locks: { 'artifact:3': 6, 'displayCase:3': 10 },
+  maxHearts: 3,
+  rewardCoins: 75,
+  clues: [
+    {
+      id: 'st4-c1',
+      tokens: [
+        { type: 'text', value: 'The quiet ' },
+        { type: 'item', row: 'artifact', id: 'relicCrown' },
+        { type: 'text', value: ' stands under the ' },
+        { type: 'item', row: 'galleryColor', id: 'yellow' },
+        { type: 'text', value: ' spotlight.' },
+      ],
+      helpsCells: ['artifact:0', 'galleryColor:0'],
+    },
+    {
+      id: 'st4-c2',
+      tokens: [
+        { type: 'text', value: 'The royal ' },
+        { type: 'item', row: 'artifact', id: 'relicCrown' },
+        { type: 'text', value: ' belongs to the ' },
+        { type: 'item', row: 'era', id: 'medieval' },
+        { type: 'text', value: ' era.' },
+      ],
+      helpsCells: ['artifact:0', 'era:0'],
+    },
+    {
+      id: 'st4-c3',
+      tokens: [
+        { type: 'text', value: 'Plush ' },
+        { type: 'item', row: 'displayCase', id: 'velvet' },
+        { type: 'text', value: ' lines the ' },
+        { type: 'item', row: 'era', id: 'medieval' },
+        { type: 'text', value: ' showcase.' },
+      ],
+      helpsCells: ['era:0', 'displayCase:0'],
+    },
+    {
+      id: 'st4-c4',
+      tokens: [
+        { type: 'text', value: 'The spotless ' },
+        { type: 'item', row: 'artifact', id: 'vase' },
+        { type: 'text', value: ' sits immediately right of the ' },
+        { type: 'item', row: 'artifact', id: 'relicCrown' },
+        { type: 'text', value: '.' },
+      ],
+      helpsCells: ['artifact:0', 'artifact:1'],
+    },
+    {
+      id: 'st4-c5',
+      tokens: [
+        { type: 'text', value: 'Painted clay on the ' },
+        { type: 'item', row: 'artifact', id: 'vase' },
+        { type: 'text', value: ' dates to the ' },
+        { type: 'item', row: 'era', id: 'ancient' },
+        { type: 'text', value: ' era.' },
+      ],
+      helpsCells: ['artifact:1', 'era:1'],
+    },
+    {
+      id: 'st4-c6',
+      tokens: [
+        { type: 'text', value: 'The ' },
+        { type: 'item', row: 'era', id: 'ancient' },
+        { type: 'text', value: ' exhibit glows ' },
+        { type: 'item', row: 'galleryColor', id: 'red' },
+        { type: 'text', value: ' under the center dome.' },
+      ],
+      helpsCells: ['era:1', 'galleryColor:1'],
+    },
+    {
+      id: 'st4-c7',
+      tokens: [
+        { type: 'text', value: 'Pip’s pawprints pass the ' },
+        { type: 'item', row: 'artifact', id: 'vase' },
+        { type: 'text', value: ' resting on a marble ' },
+        { type: 'item', row: 'displayCase', id: 'pedestal' },
+        { type: 'text', value: '.' },
+      ],
+      helpsCells: ['artifact:1', 'displayCase:1'],
+    },
+    {
+      id: 'st4-c8',
+      tokens: [
+        { type: 'text', value: 'The ' },
+        { type: 'item', row: 'artifact', id: 'fossil' },
+        { type: 'text', value: ' rests in the ' },
+        { type: 'item', row: 'galleryColor', id: 'purple' },
+        { type: 'text', value: ' wing.' },
+      ],
+      helpsCells: ['galleryColor:2', 'artifact:2'],
+    },
+    {
+      id: 'st4-c9',
+      tokens: [
+        { type: 'text', value: 'The ' },
+        { type: 'item', row: 'artifact', id: 'fossil' },
+        { type: 'text', value: ' comes from the ' },
+        { type: 'item', row: 'era', id: 'prehistoric' },
+        { type: 'text', value: ' era.' },
+      ],
+      helpsCells: ['artifact:2', 'era:2'],
+    },
+    {
+      id: 'st4-c10',
+      tokens: [
+        { type: 'text', value: 'The ' },
+        { type: 'item', row: 'era', id: 'prehistoric' },
+        { type: 'text', value: ' find is sealed inside a ' },
+        { type: 'item', row: 'displayCase', id: 'frame' },
+        { type: 'text', value: ' case.' },
+      ],
+      helpsCells: ['era:2', 'displayCase:2'],
+    },
+  ],
+};
+
+const STORY_LEVEL_5: PuzzleLevel = {
+  id: 5,
+  theme: 'portal',
+  themeLabel: 'Sky Observatory',
+  title: 'Beyond the Astral Portal',
+  subtitle: 'Chapter 5 · Recharge the Golden Album',
+  difficulty: 'Tricky',
+  columnNames: ['Cloud Pier', 'Star Arch', 'Crown Rift', 'Nebula Gate'],
+  rows: ['portalGlow', 'realm', 'rune', 'guardian'],
+  options: {
+    portalGlow: ['purple', 'yellow', 'red', 'blue'],
+    realm: ['crystals', 'skyisles', 'starforge', 'deepsea'],
+    rune: ['sunRune', 'spiralRune', 'boltRune', 'moonRune'],
+    guardian: ['dragon', 'griffin', 'phoenix', 'sprite'],
+  },
+  solution: {
+    portalGlow: ['red', 'blue', 'yellow', 'purple'],
+    realm: ['skyisles', 'deepsea', 'starforge', 'crystals'],
+    rune: ['boltRune', 'moonRune', 'sunRune', 'spiralRune'],
+    guardian: ['griffin', 'sprite', 'phoenix', 'dragon'],
+  },
+  initialRevealed: ['portalGlow:0', 'guardian:3'],
+  locks: { 'rune:2': 7, 'realm:2': 10 },
+  maxHearts: 3,
+  rewardCoins: 90,
+  clues: [
+    {
+      id: 'st5-c1',
+      tokens: [
+        { type: 'text', value: 'Orion’s ' },
+        { type: 'item', row: 'portalGlow', id: 'red' },
+        { type: 'text', value: ' Cloud Pier opens directly to ' },
+        { type: 'item', row: 'realm', id: 'skyisles' },
+        { type: 'text', value: '.' },
+      ],
+      helpsCells: ['portalGlow:0', 'realm:0'],
+    },
+    {
+      id: 'st5-c2',
+      tokens: [
+        { type: 'text', value: 'A winged ' },
+        { type: 'item', row: 'guardian', id: 'griffin' },
+        { type: 'text', value: ' soars above ' },
+        { type: 'item', row: 'realm', id: 'skyisles' },
+        { type: 'text', value: '.' },
+      ],
+      helpsCells: ['realm:0', 'guardian:0'],
+    },
+    {
+      id: 'st5-c3',
+      tokens: [
+        { type: 'text', value: 'The dim ' },
+        { type: 'item', row: 'rune', id: 'boltRune' },
+        { type: 'text', value: ' flickers beside the ' },
+        { type: 'item', row: 'guardian', id: 'griffin' },
+        { type: 'text', value: '.' },
+      ],
+      helpsCells: ['guardian:0', 'rune:0'],
+    },
+    {
+      id: 'st5-c4',
+      tokens: [
+        { type: 'text', value: 'The silver ' },
+        { type: 'item', row: 'rune', id: 'moonRune' },
+        { type: 'text', value: ' sits immediately right of ' },
+        { type: 'item', row: 'rune', id: 'boltRune' },
+        { type: 'text', value: '.' },
+      ],
+      helpsCells: ['rune:0', 'rune:1'],
+    },
+    {
+      id: 'st5-c5',
+      tokens: [
+        { type: 'text', value: 'Cool ' },
+        { type: 'item', row: 'portalGlow', id: 'blue' },
+        { type: 'text', value: ' mist surrounds the ' },
+        { type: 'item', row: 'rune', id: 'moonRune' },
+        { type: 'text', value: '.' },
+      ],
+      helpsCells: ['rune:1', 'portalGlow:1'],
+    },
+    {
+      id: 'st5-c6',
+      tokens: [
+        { type: 'text', value: 'The ' },
+        { type: 'item', row: 'portalGlow', id: 'blue' },
+        { type: 'text', value: ' arch opens into ' },
+        { type: 'item', row: 'realm', id: 'deepsea' },
+        { type: 'text', value: '.' },
+      ],
+      helpsCells: ['portalGlow:1', 'realm:1'],
+    },
+    {
+      id: 'st5-c7',
+      tokens: [
+        { type: 'text', value: 'A glowing ' },
+        { type: 'item', row: 'guardian', id: 'sprite' },
+        { type: 'text', value: ' guards the ' },
+        { type: 'item', row: 'realm', id: 'deepsea' },
+        { type: 'text', value: ' portal.' },
+      ],
+      helpsCells: ['realm:1', 'guardian:1'],
+    },
+    {
+      id: 'st5-c8',
+      tokens: [
+        { type: 'text', value: 'The ' },
+        { type: 'item', row: 'guardian', id: 'dragon' },
+        { type: 'text', value: ' coils around the swirling ' },
+        { type: 'item', row: 'portalGlow', id: 'purple' },
+        { type: 'text', value: ' Nebula Gate.' },
+      ],
+      helpsCells: ['guardian:3', 'portalGlow:3'],
+    },
+    {
+      id: 'st5-c9',
+      tokens: [
+        { type: 'item', row: 'realm', id: 'crystals' },
+        { type: 'text', value: ' shimmers behind the ' },
+        { type: 'item', row: 'guardian', id: 'dragon' },
+        { type: 'text', value: '’s arch.' },
+      ],
+      helpsCells: ['guardian:3', 'realm:3'],
+    },
+    {
+      id: 'st5-c10',
+      tokens: [
+        { type: 'text', value: 'Orion’s dawn ' },
+        { type: 'item', row: 'rune', id: 'sunRune' },
+        { type: 'text', value: ' locks into the golden ' },
+        { type: 'item', row: 'portalGlow', id: 'yellow' },
+        { type: 'text', value: ' Crown Rift!' },
+      ],
+      helpsCells: ['portalGlow:2', 'rune:2'],
+    },
+  ],
+};
+
 export const STORY_CHAPTERS: StoryChapter[] = [
   {
     id: 1,
@@ -110,45 +749,20 @@ export const STORY_CHAPTERS: StoryChapter[] = [
         speaker: 'Mina',
         role: 'Photo-Detective',
         accentHex: '#D94A4A',
-        text: 'The Golden Camera is still warm! Whoever took the five Polaroids left behind a torn paper note, a pinch of toasted spice, and a faint smudge of pink frosting on the desk drawer.',
+        text: 'The Golden Camera is still warm! Whoever took the five Polaroids left behind Grandfather’s keys, his clue notebook, a wax stamp, and clues scattered across the studio benches.',
       },
       {
         speaker: 'Narrator',
-        role: 'First Clue',
+        role: 'Studio Clue Board',
         accentHex: '#0D6E6E',
-        text: 'Check the three clues left in the studio to deduce which Lenshaven landmark Mina should investigate first.',
+        text: 'Use the parchment clues from Grandfather’s studio to place every object on the Workbench, Oak Desk, and Photo Shelf—and restore Memory I!',
       },
     ],
-    deduction: {
-      prompt: 'Where did the visitor go right after leaving the studio?',
-      clues: [
-        'A paper lantern tag with "Open at Twilight" fell under the magnifying glass.',
-        'The drawer smells of smoky street skewers and sweet strawberry frosting.',
-        'The studio cat stares straight toward the lantern-lit market road.',
-      ],
-      options: [
-        {
-          id: 'harbor',
-          label: 'The Quiet Boat Pier',
-          detail: 'Fishing boats & salty breeze',
-          wrongHint: 'Close, but the lantern tag and sweet frosting smell point to lively stalls, not the quiet pier.',
-        },
-        {
-          id: 'market',
-          label: 'The Twilight Night Market',
-          detail: 'Lantern kiosks, cakes & gem stands',
-          wrongHint: '',
-        },
-        {
-          id: 'lighthouse',
-          label: 'The Cliffside Lighthouse',
-          detail: 'Tall stone tower above the bay',
-          wrongHint: 'No food skewers or pink bakery stalls operate up at the lighthouse.',
-        },
-      ],
-      correctOptionId: 'market',
-      successNote: 'Spot on! Mina slips the Golden Camera over her shoulder and dashes toward the glowing Night Market.',
+    puzzle: {
+      prompt: 'Match Grandfather’s Workbench, Oak Desk, and Photo Shelf using the story clues!',
       memoryTitle: 'Memory I · Studio Spark',
+      successNote: 'Spot on! Memory I glows back into the Golden Album—and Grandfather’s notebook points straight toward the Twilight Night Market!',
+      level: STORY_LEVEL_1,
     },
   },
   {
@@ -165,51 +779,26 @@ export const STORY_CHAPTERS: StoryChapter[] = [
         speaker: 'Narrator',
         role: 'Twilight Street',
         accentHex: '#B45309',
-        text: 'Paper lanterns sway overhead as sizzling skewers, pink tiered cakes, and velvet jewelry trays fill the cobblestone lane with warmth.',
+        text: 'Paper lanterns sway overhead as sizzling skewers, sweet drinks, and velvet jewelry trays fill Lantern Street with warmth.',
       },
       {
         speaker: 'Chef Marco',
         role: 'Kiosk Vendor',
         accentHex: '#C2410C',
-        text: 'A traveler in a navy coat hurried past my grill five minutes ago! They bought a snack, traded a sparkling ring box, and dropped a glowing Polaroid corner by one of the three stalls.',
+        text: 'A traveler in a navy coat hurried past my grill five minutes ago! They bought lemonade, stopped at the purple velvet stand, and dropped a glowing Polaroid corner.',
       },
       {
         speaker: 'Mina',
         role: 'Photo-Detective',
         accentHex: '#D94A4A',
-        text: 'Wait—each vendor saw a different detail. If I match their clues carefully, I’ll know which stall holds the next hidden Polaroid!',
+        text: 'Let’s piece together Marco’s Grill, the Lantern Cart, the Velvet Stand, and the Bakery Booth from everyone’s clues to recover Memory II!',
       },
     ],
-    deduction: {
-      prompt: 'Which Night Market stall is holding the glowing Polaroid?',
-      clues: [
-        'The Polaroid was NOT left near the smoky skewer grill.',
-        'The Pink Bakery owner says the traveler only waved as they walked past.',
-        'A purple velvet tray sparkled brightly right after the traveler stopped to trade a ring stamp.',
-      ],
-      options: [
-        {
-          id: 'skewer',
-          label: 'Savory Skewer Kiosk',
-          detail: 'Orange-and-blue striped grill',
-          wrongHint: 'Chef Marco confirmed the Polaroid wasn’t left near the smoky grill.',
-        },
-        {
-          id: 'bakery',
-          label: 'Pink Cake Bakery',
-          detail: 'Tiered cakes & macarons',
-          wrongHint: 'The baker mentioned the traveler only waved without stopping at the counter.',
-        },
-        {
-          id: 'rings',
-          label: 'Velvet Ring Boutique',
-          detail: 'Midnight-blue canopy & gem rings',
-          wrongHint: '',
-        },
-      ],
-      correctOptionId: 'rings',
-      successNote: 'Found it! Tucked inside a velvet ring box is Memory II—and a wax-stamped receipt from the Clocktower Café!',
+    puzzle: {
+      prompt: 'Trace the traveler across Marco’s Grill, Lantern Cart, Velvet Stand, and Bakery Booth!',
       memoryTitle: 'Memory II · Lantern Promise',
+      successNote: 'Found it! Tucked beside the Purple Velvet Stand is Memory II—and a wax-stamped receipt from the Clocktower Café!',
+      level: STORY_LEVEL_2,
     },
   },
   {
@@ -226,51 +815,26 @@ export const STORY_CHAPTERS: StoryChapter[] = [
         speaker: 'Narrator',
         role: 'Golden Hour',
         accentHex: '#A65E38',
-        text: 'Inside the Clocktower Café, golden sunset clouds drift past tall arched windows. On the wooden bar rests a cream envelope sealed with a crimson ring stamp beside a fresh croissant and latte.',
+        text: 'Inside the Clocktower Café, golden sunset clouds drift past tall arched windows. On the wooden bar rests a cream envelope sealed with a crimson stamp beside a fresh croissant and latte.',
       },
       {
         speaker: 'Claire',
         role: 'Head Barista',
         accentHex: '#8C5230',
-        text: 'Oh, you’re looking for the mysterious regular! They left this sealed note for whoever carries the Golden Camera—and whispered that the next stop opens only after the clock strikes dusk.',
+        text: 'Oh, you’re looking for the mysterious regular! They left this sealed order chart for whoever carries the Golden Camera—and whispered that the next stop opens at 8:00 PM sharp.',
       },
       {
         speaker: 'Mina',
         role: 'Photo-Detective',
         accentHex: '#D94A4A',
-        text: 'Inside the envelope is a riddle sketch: a starry glass dome, three glowing pedestals, and tiny golden pawprints!',
+        text: 'If we match Claire, Mateo, Hana, and Devon’s aprons, drinks, and pastries using the café clues, the secret destination will appear!',
       },
     ],
-    deduction: {
-      prompt: 'Decode the sealed envelope: where does the trail lead next?',
-      clues: [
-        'The note reads: "Beneath the glass constellations where crowns and meteors sleep."',
-        'A complimentary night-pass ticket is tucked behind the wax seal.',
-        'The café clock chimes 8:00 PM—the exact hour the Starlight Hall switches on its spotlights.',
-      ],
-      options: [
-        {
-          id: 'museum',
-          label: 'The Starlight Museum',
-          detail: 'Glass dome, crown & meteor exhibits',
-          wrongHint: '',
-        },
-        {
-          id: 'station',
-          label: 'The Harbor Train Station',
-          detail: 'Nightly express platform',
-          wrongHint: 'The note mentions crowns, meteors, and a starry glass dome—not train tracks.',
-        },
-        {
-          id: 'company',
-          label: 'Skyline Office Tower',
-          detail: 'Modern business headquarters',
-          wrongHint: 'No ancient crowns or glowing meteors are displayed in the office tower.',
-        },
-      ],
-      correctOptionId: 'museum',
-      successNote: 'Memory III shimmers back into the Golden Album! Mina hurries up the hill to the moonlit Starlight Museum.',
+    puzzle: {
+      prompt: 'Decode Claire’s sealed order chart for the Clocktower Café counters!',
       memoryTitle: 'Memory III · Clocktower Letter',
+      successNote: 'Memory III shimmers back into the Golden Album! The decoded cipher reveals a night pass to the Starlight Museum!',
+      level: STORY_LEVEL_3,
     },
   },
   {
@@ -279,7 +843,7 @@ export const STORY_CHAPTERS: StoryChapter[] = [
     title: 'Midnight in the Starlight Museum',
     location: 'Grand Dome · Starlight Museum',
     image: '/src/assets/images/story_ch4_museum_1798606490426.jpg',
-    imageAlt: 'Moonlit museum hall under a starry glass dome with three glowing pedestals holding a crown, ancient vase, and crystal meteor, and glowing pawprints leading to an observatory',
+    imageAlt: 'Moonlit museum hall under a starry glass dome with glowing pedestals holding a crown, ancient vase, and crystal meteor, and glowing pawprints leading to an observatory',
     musicTheme: 'museum',
     wallpaperClass: 'museum-wallpaper',
     beats: [
@@ -287,45 +851,20 @@ export const STORY_CHAPTERS: StoryChapter[] = [
         speaker: 'Narrator',
         role: 'Starlit Hall',
         accentHex: '#155E75',
-        text: 'The museum is silent beneath its celestial glass dome. Three illuminated pedestals stand in the center—a Golden Crown, an Ancient Vase, and a glowing Sky Meteor—while bright golden pawprints curve across the marble floor.',
+        text: 'The museum is silent beneath its celestial glass dome. Illuminated exhibits—the Royal Crown, Ancient Vase, Prehistoric Fossil, and glowing Sky Meteor—line the moonlit floor.',
       },
       {
         speaker: 'Mina',
         role: 'Photo-Detective',
         accentHex: '#D94A4A',
-        text: 'Glowing pawprints! That must be Pip, Grandfather’s clever fox companion. Wait—one of the three glass pedestals is humming in sync with my Golden Camera, unlocking the spiral stairs to the Observatory!',
+        text: 'Glowing pawprints—that’s Pip, Grandfather’s clever fox! Let’s match every gallery spotlight, artifact, era, and display case to open the Observatory stairs!',
       },
     ],
-    deduction: {
-      prompt: 'Which glowing exhibit holds Memory IV and opens the Observatory?',
-      clues: [
-        'The Golden Crown stays quiet when Mina holds the Golden Camera near it.',
-        'The Ancient Vase has zero stardust on its glass case.',
-        'The third exhibit radiates blue celestial light that matches the constellations on the Observatory stairs.',
-      ],
-      options: [
-        {
-          id: 'crown',
-          label: 'The Golden Crown',
-          detail: 'Left pedestal · Royal era',
-          wrongHint: 'The Golden Crown didn’t react to the camera at all—check the glowing celestial clue!',
-        },
-        {
-          id: 'vase',
-          label: 'The Ancient Vase',
-          detail: 'Center pedestal · Painted clay',
-          wrongHint: 'The vase case had no stardust on it. Look for the object shining with starlight!',
-        },
-        {
-          id: 'meteor',
-          label: 'The Crystal Sky Meteor',
-          detail: 'Right pedestal · Radiant blue glow',
-          wrongHint: '',
-        },
-      ],
-      correctOptionId: 'meteor',
-      successNote: 'Click! Memory IV snaps into focus and the wrought-iron gate to the Observatory swings wide open!',
+    puzzle: {
+      prompt: 'Follow Pip’s trail across the Starlight Museum exhibits to open the Observatory!',
       memoryTitle: 'Memory IV · Starlit Pawprints',
+      successNote: 'Click! The glowing Sky Meteor resonates with the Golden Camera—Memory IV snaps into focus and the Observatory gate swings open!',
+      level: STORY_LEVEL_4,
     },
   },
   {
@@ -342,51 +881,26 @@ export const STORY_CHAPTERS: StoryChapter[] = [
         speaker: 'Narrator',
         role: 'Above the Clouds',
         accentHex: '#4338CA',
-        text: 'At the top of the spiral staircase, a breathtaking violet portal swirls beneath the Milky Way. Orbiting its shimmering ring are glowing snapshots of every world, while a retro red rocket rests on a cloud pier.',
+        text: 'At the top of the spiral staircase, four shimmering astral portals swirl beneath the Milky Way while a retro red Explorer rocket rests on the Cloud Pier.',
       },
       {
         speaker: 'Captain Orion',
         role: 'Grandfather’s Old Friend',
         accentHex: '#2563EB',
-        text: 'Mina! You followed every single clue—just like your grandfather said you would! I didn’t steal the Golden Album’s photos. Their magic was fading after fifty years, so Pip and I brought them here to recharge in pure starlight!',
+        text: 'Mina! You followed every single clue—just like your grandfather said you would! I didn’t steal the Golden Album’s photos. Pip and I brought them here to recharge in pure starlight!',
       },
       {
         speaker: 'Mina',
         role: 'Photo-Detective',
         accentHex: '#D94A4A',
-        text: 'So the whole trail across Lenshaven was a test to see if I was ready to restore the final snapshot! Just one rune lock stands between us and the final memory.',
+        text: 'Let’s align all four portals—Cloud Pier, Star Arch, Crown Rift, and Nebula Gate—with their runes and guardians to lock the Golden Sun Rune into place!',
       },
     ],
-    deduction: {
-      prompt: 'Align the Portal’s final keystone to capture Memory V:',
-      clues: [
-        'Captain Orion says: "The keystone at the very crown of the arch shines like dawn—not night."',
-        'Both the Moon Rune and Bolt Rune stay dim while the Golden Camera charges.',
-        'When the golden sun emblem aligns with the lens, all five Polaroids lock back into the album!',
-      ],
-      options: [
-        {
-          id: 'moon',
-          label: 'The Silver Moon Rune',
-          detail: 'Crescent night emblem',
-          wrongHint: 'The Moon Rune stayed dim—Captain Orion hinted at the emblem that shines like dawn!',
-        },
-        {
-          id: 'sun',
-          label: 'The Golden Sun Rune',
-          detail: 'Crown emblem at the top of the arch',
-          wrongHint: '',
-        },
-        {
-          id: 'bolt',
-          label: 'The Storm Bolt Rune',
-          detail: 'Electric side pillar glyph',
-          wrongHint: 'The Bolt Rune didn’t charge with the camera. Look to the golden crown of the arch!',
-        },
-      ],
-      correctOptionId: 'sun',
-      successNote: 'FLASH! All five Polaroid memories soar back into the Golden Album in a cascade of rainbow starlight!',
+    puzzle: {
+      prompt: 'Align Captain Orion’s four Astral Portals to recharge Memory V!',
       memoryTitle: 'Memory V · Astral Reunion',
+      successNote: 'FLASH! The Golden Sun Rune ignites and all five Polaroid memories soar back into the Golden Album in rainbow starlight!',
+      level: STORY_LEVEL_5,
     },
   },
   {
@@ -420,7 +934,7 @@ export const STORY_CHAPTERS: StoryChapter[] = [
         endingBadge: 'Ending I · The Open Gallery',
         epilogue: [
           'Mina hangs the glowing Golden Album beneath the harbor archway, turning Lenshaven’s waterfront into an everlasting festival of worlds.',
-          'Bakers from the Pink Bakery trade recipes with astronauts, curious wild animals stroll past museum lanterns, and every sunset ends with neighbors snapping brand-new memories together.',
+          'Bakers from the Night Market trade recipes with astronauts, curious animals stroll past museum lanterns, and every sunset ends with neighbors snapping brand-new memories together.',
           'The Golden Album is never empty again—because the whole town keeps adding new pages every single day.',
         ],
         rewardMessage: 'Story Complete! You unlocked the Heartwarming Community Ending.',

@@ -6,7 +6,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Home,
-  Lock,
   Music,
   RotateCcw,
   Settings,
@@ -18,14 +17,28 @@ import {
   StoryEndingChoice,
   StoryProgress,
 } from '../data/storyData';
-import { ScenarioTheme, calculateStars } from '../types/game';
+import { ScenarioTheme } from '../types/game';
 import { sound } from '../utils/sound';
+import { CoinIcon } from './GameIcons';
 import { StarIcon } from './Modals';
+import { StoryPuzzleStage } from './StoryPuzzleStage';
 
 interface StoryModeProps {
   storyProgress: StoryProgress;
   onUpdateStoryProgress: (next: StoryProgress) => void;
   onChangeChapterMusic: (theme: ScenarioTheme) => void;
+  coins: number;
+  freeHints: number;
+  hintCost: number;
+  eraserCost: number;
+  erasers: number;
+  refillCost: number;
+  onConsumeHint: () => void;
+  onConsumeEraser: () => void;
+  onBuyHint: (qty: number, cost: number) => void;
+  onBuyEraser: (qty: number, cost: number) => void;
+  onSpendRefillCoins: () => void;
+  onAwardStoryCoins: (amount: number) => void;
   musicEnabled: boolean;
   onToggleMusic: () => void;
   onOpenSettings: () => void;
@@ -37,6 +50,18 @@ export const StoryMode: React.FC<StoryModeProps> = ({
   storyProgress,
   onUpdateStoryProgress,
   onChangeChapterMusic,
+  coins,
+  freeHints,
+  hintCost,
+  eraserCost,
+  erasers,
+  refillCost,
+  onConsumeHint,
+  onConsumeEraser,
+  onBuyHint,
+  onBuyEraser,
+  onSpendRefillCoins,
+  onAwardStoryCoins,
   musicEnabled,
   onToggleMusic,
   onOpenSettings,
@@ -47,12 +72,13 @@ export const StoryMode: React.FC<StoryModeProps> = ({
     Math.min(STORY_CHAPTERS.length, Math.max(1, storyProgress.highestChapter))
   );
   const [beatIndex, setBeatIndex] = useState<number>(0);
-  const [phase, setPhase] = useState<'story' | 'deduction' | 'solved' | 'ending'>('story');
-  const [mistakes, setMistakes] = useState<number>(0);
-  const [wrongHint, setWrongHint] = useState<string | null>(null);
-  const [eliminatedOptionIds, setEliminatedOptionIds] = useState<string[]>([]);
+  const [phase, setPhase] = useState<'story' | 'puzzle' | 'solved' | 'ending'>('story');
+  const [lastSolvedMeta, setLastSolvedMeta] = useState<{
+    mistakes: number;
+    starsEarned: number;
+    coinsEarned: number;
+  }>({ mistakes: 0, starsEarned: 3, coinsEarned: 0 });
   const [selectedEnding, setSelectedEnding] = useState<StoryEndingChoice | null>(null);
-  const [showChapterPicker, setShowChapterPicker] = useState(false);
 
   const chapter = useMemo(
     () => STORY_CHAPTERS.find((c) => c.id === chapterId) ?? STORY_CHAPTERS[0],
@@ -74,17 +100,13 @@ export const StoryMode: React.FC<StoryModeProps> = ({
     [storyProgress.chapterStars]
   );
 
-  const jumpToChapter = (targetId: number, startAtEndingChoice = false) => {
+  const jumpToChapter = (targetId: number, startAtFinaleChoice = false) => {
     sound.tap();
     const target = STORY_CHAPTERS.find((c) => c.id === targetId) ?? STORY_CHAPTERS[0];
     setChapterId(target.id);
-    setBeatIndex(startAtEndingChoice ? target.beats.length - 1 : 0);
-    setPhase(startAtEndingChoice ? 'deduction' : 'story');
-    setMistakes(0);
-    setWrongHint(null);
-    setEliminatedOptionIds([]);
+    setBeatIndex(startAtFinaleChoice ? target.beats.length - 1 : 0);
+    setPhase(startAtFinaleChoice ? 'puzzle' : 'story');
     setSelectedEnding(null);
-    setShowChapterPicker(false);
   };
 
   const handleNextBeat = () => {
@@ -93,13 +115,12 @@ export const StoryMode: React.FC<StoryModeProps> = ({
       setBeatIndex((b) => b + 1);
       return;
     }
-    // End of chapter narration -> enter deduction or finale ending choice
-    setPhase('deduction');
+    setPhase('puzzle');
   };
 
   const handlePrevBeat = () => {
     sound.tap();
-    if (phase === 'deduction') {
+    if (phase === 'puzzle') {
       setPhase('story');
       setBeatIndex(chapter.beats.length - 1);
       return;
@@ -109,33 +130,34 @@ export const StoryMode: React.FC<StoryModeProps> = ({
     }
   };
 
-  const handlePickDeduction = (optionId: string) => {
-    if (!chapter.deduction || phase !== 'deduction') return;
-    if (eliminatedOptionIds.includes(optionId)) return;
-    if (optionId === chapter.deduction.correctOptionId) {
-      sound.correct();
-      const starsEarned = calculateStars(mistakes);
-      const prevStars = storyProgress.chapterStars[chapter.id] ?? 0;
-      const nextChapter = Math.min(STORY_CHAPTERS.length, chapter.id + 1);
-      onUpdateStoryProgress({
-        ...storyProgress,
-        highestChapter: Math.max(storyProgress.highestChapter, nextChapter),
-        chapterStars: {
-          ...storyProgress.chapterStars,
-          [chapter.id]: Math.max(prevStars, starsEarned),
-        },
-      });
-      setWrongHint(null);
-      setPhase('solved');
-    } else {
-      sound.wrong();
-      const opt = chapter.deduction.options.find((o) => o.id === optionId);
-      setMistakes((m) => m + 1);
-      setWrongHint(opt?.wrongHint || 'Not quite — re-read the clues carefully!');
-      setEliminatedOptionIds((prev) =>
-        prev.includes(optionId) ? prev : [...prev, optionId]
-      );
-    }
+  const handleChapterPuzzleSolved = (result: {
+    mistakes: number;
+    starsEarned: number;
+    heartsRemaining: number;
+  }) => {
+    const prevStars = storyProgress.chapterStars[chapter.id] ?? 0;
+    const isFirstClear = prevStars === 0;
+    const coinsEarned = isFirstClear
+      ? 60 + (result.mistakes === 0 ? 20 : 0)
+      : 25;
+
+    onAwardStoryCoins(coinsEarned);
+    setLastSolvedMeta({
+      mistakes: result.mistakes,
+      starsEarned: result.starsEarned,
+      coinsEarned,
+    });
+
+    const nextChapter = Math.min(STORY_CHAPTERS.length, chapter.id + 1);
+    onUpdateStoryProgress({
+      ...storyProgress,
+      highestChapter: Math.max(storyProgress.highestChapter, nextChapter),
+      chapterStars: {
+        ...storyProgress.chapterStars,
+        [chapter.id]: Math.max(prevStars, result.starsEarned),
+      },
+    });
+    setPhase('solved');
   };
 
   const handleChooseEnding = (choice: StoryEndingChoice) => {
@@ -154,15 +176,19 @@ export const StoryMode: React.FC<StoryModeProps> = ({
   };
 
   const currentBeat = chapter.beats[beatIndex] ?? chapter.beats[0];
-  const liveStars = calculateStars(mistakes);
   const isPerfectStory = totalStoryStars >= 15;
+  const isPlayingGridPuzzle = phase === 'puzzle' && Boolean(chapter.puzzle);
 
   return (
     <div
       className={`min-h-[100dvh] ${chapter.wallpaperClass} flex flex-col transition-colors duration-300`}
     >
       {/* Clean Phone-Friendly Top Bar */}
-      <header className="w-full max-w-[960px] mx-auto px-3 sm:px-6 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:pt-[calc(1rem+env(safe-area-inset-top))] pb-2 flex items-center justify-between gap-2">
+      <header
+        className={`w-full ${
+          isPlayingGridPuzzle ? 'max-w-[1260px]' : 'max-w-[960px]'
+        } mx-auto px-3 sm:px-6 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:pt-[calc(1rem+env(safe-area-inset-top))] pb-2 flex items-center justify-between gap-2`}
+      >
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
@@ -174,22 +200,15 @@ export const StoryMode: React.FC<StoryModeProps> = ({
             <Home className="w-4 h-4" />
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              sound.tap();
-              setShowChapterPicker((s) => !s);
-            }}
-            className="inline-flex items-center gap-1.5 h-10 px-3 sm:px-3.5 rounded-2xl bg-[#0D6E6E] hover:bg-[#095959] text-white font-display font-bold text-[13.5px] sm:text-[14px] border-2 border-[#231F20] shadow-[0_3px_0_#231F20] active:translate-y-0.5 transition-all whitespace-nowrap"
-          >
+          <div className="inline-flex items-center gap-1.5 h-10 px-3 sm:px-3.5 rounded-2xl bg-[#0D6E6E] text-white font-display font-bold text-[13.5px] sm:text-[14px] border-2 border-[#231F20] shadow-[0_3px_0_#231F20] whitespace-nowrap">
             <BookOpen className="w-4 h-4" />
             <span>
-              Ch. {chapter.id}/{STORY_CHAPTERS.length}
+              {chapter.label} · {chapter.id}/{STORY_CHAPTERS.length}
             </span>
-          </button>
+          </div>
         </div>
 
-        <div className="hidden sm:flex items-center gap-2 text-[13px] font-extrabold text-[#3B2E2E] bg-white/90 px-3.5 py-1.5 rounded-full border-2 border-[#231F20]/20">
+        <div className="hidden md:flex items-center gap-2 text-[13px] font-extrabold text-[#3B2E2E] bg-white/90 px-3.5 py-1.5 rounded-full border-2 border-[#231F20]/20">
           <span>The Lost Album of Lenshaven</span>
           <span aria-hidden="true">·</span>
           <span className="inline-flex items-center gap-1 text-[#B45309] tabular-nums">
@@ -199,9 +218,14 @@ export const StoryMode: React.FC<StoryModeProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <div className="sm:hidden h-10 px-2.5 rounded-full bg-white/95 border-2 border-[#231F20] flex items-center gap-1 text-[13px] font-extrabold text-[#B45309] tabular-nums">
-            <StarIcon filled size={14} />
-            {totalStoryStars}/15
+          <div
+            className="h-10 px-2.5 sm:px-3 rounded-full bg-[#242424] border-2 border-[#231F20] text-white flex items-center gap-1.5 shadow-[0_2px_0_rgba(0,0,0,0.2)]"
+            title="Coins"
+          >
+            <CoinIcon size={18} />
+            <span className="font-display font-bold text-[13.5px] sm:text-[14.5px] tabular-nums">
+              {coins.toLocaleString()}
+            </span>
           </div>
 
           <button
@@ -228,59 +252,58 @@ export const StoryMode: React.FC<StoryModeProps> = ({
         </div>
       </header>
 
-      {/* Main Illustrated Storybook Container */}
-      <main className="flex-1 w-full max-w-[840px] mx-auto px-3 sm:px-6 pt-1 pb-[calc(1.75rem+env(safe-area-inset-bottom))] flex flex-col gap-4">
-        {/* Framed 16:9 Storybook Scene Illustration */}
-        <div className="relative rounded-3xl overflow-hidden bg-[#1E293B] border-[3px] border-[#231F20] shadow-[0_7px_0_rgba(35,31,32,0.18)]">
-          <div className="relative w-full aspect-[16/9]">
-            <img
-              src={chapter.image}
-              alt={chapter.imageAlt}
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#161B22]/85 via-[#161B22]/35 to-transparent"
-            />
+      {/* Main Container: Full-width during Logic-Grid Board + Parchment Clues, Storybook-width during Narration/Finale */}
+      <main
+        className={`flex-1 w-full ${
+          isPlayingGridPuzzle ? 'max-w-[1260px]' : 'max-w-[840px]'
+        } mx-auto px-3 sm:px-6 pt-1 pb-[calc(1.75rem+env(safe-area-inset-bottom))] flex flex-col gap-4`}
+      >
+        {/* Framed 16:9 Storybook Scene Illustration (hidden while actively solving the full grid puzzle) */}
+        {!isPlayingGridPuzzle && (
+          <div className="relative rounded-3xl overflow-hidden bg-[#1E293B] border-[3px] border-[#231F20] shadow-[0_7px_0_rgba(35,31,32,0.18)]">
+            <div className="relative w-full aspect-[16/9]">
+              <img
+                src={chapter.image}
+                alt={chapter.imageAlt}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#161B22]/85 via-[#161B22]/35 to-transparent"
+              />
 
-            {/* Top Left Chapter Ribbon */}
-            <div className="absolute top-2.5 left-2.5 sm:top-3.5 sm:left-3.5 flex items-center gap-1.5">
-              <span className="px-3 py-1 rounded-full bg-[#231F20]/85 text-[#FDE047] font-display font-bold text-[12px] sm:text-[13px] tracking-wide border border-white/25 backdrop-blur-xs">
-                {chapter.label}
-              </span>
-              {phase === 'ending' && selectedEnding && (
-                <span className="px-3 py-1 rounded-full bg-[#4BB543] text-white font-display font-bold text-[12px] sm:text-[13px] border border-[#231F20]">
-                  {selectedEnding.endingBadge}
+              {/* Top Left Chapter Ribbon */}
+              <div className="absolute top-2.5 left-2.5 sm:top-3.5 sm:left-3.5 flex items-center gap-1.5">
+                <span className="px-3 py-1 rounded-full bg-[#231F20]/85 text-[#FDE047] font-display font-bold text-[12px] sm:text-[13px] tracking-wide border border-white/25 backdrop-blur-xs">
+                  {chapter.label}
                 </span>
-              )}
-            </div>
-
-            {/* Top Right Memories Progress */}
-            <div className="absolute top-2.5 right-2.5 sm:top-3.5 sm:right-3.5 px-2.5 py-1 rounded-full bg-white/90 text-[#231F20] font-display font-bold text-[11.5px] sm:text-[12.5px] border border-[#231F20]/30 tabular-nums">
-              {memoriesCollected}/5 Memories
-            </div>
-
-            {/* Bottom Caption Overlay */}
-            <div className="absolute inset-x-0 bottom-0 px-4 py-3 sm:px-5 sm:py-3.5 flex items-end justify-between gap-2 text-white">
-              <div className="min-w-0">
-                <h1 className="font-display font-bold text-[19px] sm:text-[24px] leading-tight truncate drop-shadow-xs">
-                  {chapter.title}
-                </h1>
-                <p className="text-[12px] sm:text-[13px] font-bold text-white/85 truncate">
-                  {chapter.location}
-                </p>
+                {phase === 'ending' && selectedEnding && (
+                  <span className="px-3 py-1 rounded-full bg-[#4BB543] text-white font-display font-bold text-[12px] sm:text-[13px] border border-[#231F20]">
+                    {selectedEnding.endingBadge}
+                  </span>
+                )}
               </div>
-              {chapter.deduction && phase === 'deduction' && (
-                <div className="flex items-center gap-0.5 bg-[#231F20]/75 px-2.5 py-1 rounded-full border border-white/20 shrink-0">
-                  {[1, 2, 3].map((idx) => (
-                    <StarIcon key={idx} filled={idx <= liveStars} size={15} />
-                  ))}
+
+              {/* Top Right Memories Progress */}
+              <div className="absolute top-2.5 right-2.5 sm:top-3.5 sm:right-3.5 px-2.5 py-1 rounded-full bg-white/90 text-[#231F20] font-display font-bold text-[11.5px] sm:text-[12.5px] border border-[#231F20]/30 tabular-nums">
+                {memoriesCollected}/5 Memories
+              </div>
+
+              {/* Bottom Caption Overlay */}
+              <div className="absolute inset-x-0 bottom-0 px-4 py-3 sm:px-5 sm:py-3.5 flex items-end justify-between gap-2 text-white">
+                <div className="min-w-0">
+                  <h1 className="font-display font-bold text-[19px] sm:text-[24px] leading-tight truncate drop-shadow-xs">
+                    {chapter.title}
+                  </h1>
+                  <p className="text-[12px] sm:text-[13px] font-bold text-white/85 truncate">
+                    {chapter.location}
+                  </p>
                 </div>
-              )}
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Phase 1: Dialogue & Story Narration */}
         {phase === 'story' && (
@@ -329,8 +352,8 @@ export const StoryMode: React.FC<StoryModeProps> = ({
                 <span>
                   {beatIndex < chapter.beats.length - 1
                     ? 'Continue'
-                    : chapter.deduction
-                    ? 'Solve Chapter Clue'
+                    : chapter.puzzle
+                    ? 'Solve Clue Board'
                     : 'Choose Your Ending'}
                 </span>
                 <ChevronRight className="w-4 h-4" />
@@ -339,76 +362,32 @@ export const StoryMode: React.FC<StoryModeProps> = ({
           </section>
         )}
 
-        {/* Phase 2A: Interactive Deduction Puzzle (Chapters 1–5) */}
-        {phase === 'deduction' && chapter.deduction && (
-          <section className="rounded-3xl bg-white/96 border-[3px] border-[#231F20] shadow-[0_6px_0_rgba(35,31,32,0.14)] p-4 sm:p-6 space-y-4 animate-pop-in">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="font-display font-bold text-[12px] uppercase tracking-wider text-[#0D6E6E]">
-                  Story Deduction · {chapter.deduction.memoryTitle}
-                </p>
-                <h2 className="mt-0.5 font-display font-bold text-[19px] sm:text-[21px] text-[#2B2524] leading-snug">
-                  {chapter.deduction.prompt}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={handlePrevBeat}
-                className="px-2.5 py-1 rounded-xl bg-[#EEF5F9] hover:bg-[#DCEAF2] text-[#496275] text-[12px] font-extrabold border border-[#CBDCE7] shrink-0"
-              >
-                Re-read
-              </button>
-            </div>
-
-            {/* Warm Parchment Clues */}
-            <div className="rounded-2xl bg-[#FDF7DF] border-2 border-[#C8A858] p-3.5 space-y-2">
-              {chapter.deduction.clues.map((clue, idx) => (
-                <div key={idx} className="flex items-start gap-2 text-[13.5px] font-bold text-[#3B2E1E]">
-                  <span className="w-5 h-5 rounded-md bg-[#8F673E] text-white font-display font-bold text-[11px] flex items-center justify-center shrink-0 mt-0.5">
-                    {idx + 1}
-                  </span>
-                  <span className="leading-snug">{clue}</span>
-                </div>
-              ))}
-            </div>
-
-            {wrongHint && (
-              <div className="rounded-xl bg-[#FEF2F2] border-2 border-[#FCA5A5] px-3.5 py-2.5 text-[13px] font-bold text-[#991B1B] animate-shake-wrong">
-                {wrongHint}
-              </div>
-            )}
-
-            {/* Answer Choice Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {chapter.deduction.options.map((opt) => {
-                const isEliminated = eliminatedOptionIds.includes(opt.id);
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    disabled={isEliminated}
-                    onClick={() => handlePickDeduction(opt.id)}
-                    className={`text-left rounded-2xl p-3.5 border-2 transition-all ${
-                      isEliminated
-                        ? 'bg-[#F1F5F9] border-[#CBD5E1] opacity-50 cursor-not-allowed line-through'
-                        : 'bg-[#F4FAF8] border-[#0D6E6E]/40 hover:border-[#0D6E6E] hover:bg-[#E6F7F4] shadow-[0_3px_0_rgba(13,110,110,0.18)] active:translate-y-0.5'
-                    }`}
-                  >
-                    <p className="font-display font-bold text-[15px] text-[#2B2524] leading-tight">
-                      {opt.label}
-                    </p>
-                    <p className="mt-1 text-[12px] font-bold text-[#5D7282] leading-snug">
-                      {opt.detail}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
+        {/* Phase 2A: Interactive Picture Perfect Logic-Grid Board + Parchment Clue Questionnaire (Chapters 1–5) */}
+        {phase === 'puzzle' && chapter.puzzle && (
+          <StoryPuzzleStage
+            chapterLabel={chapter.label}
+            chapterTitle={chapter.title}
+            chapterImage={chapter.image}
+            prompt={chapter.puzzle.prompt}
+            level={chapter.puzzle.level}
+            coins={coins}
+            freeHints={freeHints}
+            hintCost={hintCost}
+            eraserCost={eraserCost}
+            erasers={erasers}
+            refillCost={refillCost}
+            onConsumeHint={onConsumeHint}
+            onConsumeEraser={onConsumeEraser}
+            onBuyHint={onBuyHint}
+            onBuyEraser={onBuyEraser}
+            onSpendRefillCoins={onSpendRefillCoins}
+            onBackToStory={handlePrevBeat}
+            onSolved={handleChapterPuzzleSolved}
+          />
         )}
 
         {/* Phase 2B: Finale Ending Choice (Chapter 6) */}
-        {phase === 'deduction' && chapter.endingChoices && (
+        {phase === 'puzzle' && chapter.endingChoices && (
           <section className="rounded-3xl bg-white/96 border-[3px] border-[#231F20] shadow-[0_6px_0_rgba(35,31,32,0.14)] p-4 sm:p-6 space-y-4 animate-pop-in">
             <div>
               <p className="font-display font-bold text-[12px] uppercase tracking-wider text-[#D97706]">
@@ -453,27 +432,30 @@ export const StoryMode: React.FC<StoryModeProps> = ({
         )}
 
         {/* Phase 3: Chapter Solved Celebration (Chapters 1–5) */}
-        {phase === 'solved' && chapter.deduction && (
+        {phase === 'solved' && chapter.puzzle && (
           <section className="rounded-3xl bg-white/96 border-[3px] border-[#231F20] shadow-[0_6px_0_rgba(35,31,32,0.14)] p-5 sm:p-6 text-center space-y-4 animate-pop-in">
             <div className="flex items-center justify-center gap-1.5">
               {[1, 2, 3].map((idx) => (
                 <StarIcon
                   key={idx}
-                  filled={idx <= liveStars}
-                  size={idx === 2 ? 38 : 30}
+                  filled={idx <= lastSolvedMeta.starsEarned}
+                  size={idx === 2 ? 40 : 32}
                 />
               ))}
             </div>
 
             <div>
               <p className="font-display font-bold text-[12.5px] uppercase tracking-wider text-[#0D6E6E]">
-                {chapter.deduction.memoryTitle} Restored!
+                {chapter.puzzle.memoryTitle} Restored!
               </p>
-              <h2 className="mt-1 font-display font-bold text-[22px] sm:text-[25px] text-[#2B2524]">
-                {mistakes === 0 ? 'Perfect Deduction!' : 'Clue Solved!'}
+              <h2 className="mt-1 font-display font-bold text-[22px] sm:text-[26px] text-[#2B2524]">
+                {lastSolvedMeta.mistakes === 0 ? 'Flawless Solve!' : 'Chapter Puzzle Solved!'}
               </h2>
-              <p className="mt-2 text-[14.5px] font-bold text-[#496275] max-w-[560px] mx-auto leading-relaxed">
-                {chapter.deduction.successNote}
+              <p className="mt-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FEF3C7] text-[#92400E] font-display font-bold text-[13.5px] tabular-nums">
+                <CoinIcon size={16} />+{lastSolvedMeta.coinsEarned} coins
+              </p>
+              <p className="mt-2.5 text-[14.5px] font-bold text-[#496275] max-w-[560px] mx-auto leading-relaxed">
+                {chapter.puzzle.successNote}
               </p>
             </div>
 
@@ -513,7 +495,6 @@ export const StoryMode: React.FC<StoryModeProps> = ({
               </p>
             </div>
 
-            {/* Epilogue Story Paragraphs */}
             <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#E5D3A3] p-4 sm:p-5 space-y-3 text-[14.5px] sm:text-[15.5px] font-bold text-[#3B2E1E] leading-relaxed">
               {selectedEnding.epilogue.map((para, idx) => (
                 <p key={idx}>{para}</p>
@@ -523,7 +504,6 @@ export const StoryMode: React.FC<StoryModeProps> = ({
               </p>
             </div>
 
-            {/* Ending Summary Stats */}
             <div className="grid grid-cols-2 gap-2.5 text-center">
               <div className="rounded-2xl bg-[#F4F9FD] border-2 border-[#DCE8F0] p-3">
                 <p className="text-[11.5px] font-extrabold text-[#64748B]">Story Stars</p>
@@ -541,7 +521,6 @@ export const StoryMode: React.FC<StoryModeProps> = ({
               </div>
             </div>
 
-            {/* Finale Action Buttons */}
             <div className="flex flex-col gap-2.5">
               {storyProgress.unlockedEndings.length < 3 && (
                 <button
@@ -582,94 +561,6 @@ export const StoryMode: React.FC<StoryModeProps> = ({
           </section>
         )}
       </main>
-
-      {/* Chapter Map Modal */}
-      {showChapterPicker && (
-        <div
-          className="fixed inset-0 z-50 bg-[#1B2630]/55 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-          onClick={() => setShowChapterPicker(false)}
-        >
-          <div
-            className="w-full max-w-[540px] max-h-[85dvh] flex flex-col rounded-3xl bg-[#F4F9FD] border-[3px] border-[#231F20] shadow-[0_10px_0_rgba(0,0,0,0.22)] overflow-hidden animate-pop-in"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-5 py-4 bg-white border-b-2 border-[#DCE8F0] flex items-center justify-between">
-              <div>
-                <h2 className="font-display font-bold text-[20px] text-[#2B2524]">
-                  Story Chapters
-                </h2>
-                <p className="text-[12.5px] font-bold text-[#5D7282] tabular-nums">
-                  {memoriesCollected}/5 Memories · {storyProgress.unlockedEndings.length}/3 Endings
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowChapterPicker(false)}
-                className="px-3 py-1.5 rounded-xl bg-[#EEF5F9] hover:bg-[#DCEAF2] font-display font-bold text-[13px] text-[#2B2524]"
-              >
-                Close
-              </button>
-            </div>
-
-            <div className="p-4 overflow-y-auto space-y-2.5">
-              {STORY_CHAPTERS.map((ch) => {
-                const unlocked = ch.id <= storyProgress.highestChapter;
-                const stars = storyProgress.chapterStars[ch.id] ?? 0;
-                const isActive = ch.id === chapter.id;
-
-                return (
-                  <button
-                    key={ch.id}
-                    type="button"
-                    disabled={!unlocked}
-                    onClick={() => jumpToChapter(ch.id)}
-                    className={`w-full text-left rounded-2xl p-2.5 border-2 flex items-center gap-3 transition-all ${
-                      !unlocked
-                        ? 'bg-[#E2E8F0]/70 border-[#CBD5E1] opacity-60 cursor-not-allowed'
-                        : isActive
-                        ? 'bg-[#E6F7F4] border-[#0D6E6E]'
-                        : 'bg-white border-[#CBDCE7] hover:border-[#0D6E6E]'
-                    }`}
-                  >
-                    <div className="w-20 h-12 rounded-xl overflow-hidden border border-[#231F20]/20 shrink-0 bg-[#1E293B] relative">
-                      <img
-                        src={ch.image}
-                        alt={ch.title}
-                        referrerPolicy="no-referrer"
-                        className={`w-full h-full object-cover ${unlocked ? '' : 'blur-[2px] grayscale'}`}
-                      />
-                      {!unlocked && (
-                        <div className="absolute inset-0 bg-black/35 flex items-center justify-center">
-                          <Lock className="w-4 h-4 text-white" />
-                        </div>
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#0D6E6E]">
-                        {ch.label}
-                      </p>
-                      <p className="font-display font-bold text-[15px] text-[#2B2524] truncate">
-                        {ch.title}
-                      </p>
-                    </div>
-                    <div className="shrink-0 flex items-center gap-0.5">
-                      {ch.deduction ? (
-                        [1, 2, 3].map((s) => (
-                          <StarIcon key={s} filled={s <= stars} size={14} />
-                        ))
-                      ) : unlocked ? (
-                        <span className="text-[11.5px] font-extrabold text-[#B45309]">
-                          {storyProgress.unlockedEndings.length}/3 Endings
-                        </span>
-                      ) : null}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

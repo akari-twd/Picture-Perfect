@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { CellValue, ClueDefinition, ClueToken, PuzzleLevel, RowId } from '../types/game';
-import { EraserIcon, LightbulbIcon } from './GameIcons';
+import { CoinIcon, EraserIcon, LightbulbIcon } from './GameIcons';
 import { UnifiedCellGraphic, getUnifiedItemMeta } from './ScenarioIcons';
 import { sound } from '../utils/sound';
 
@@ -13,8 +13,11 @@ interface ClueBoardProps {
   highlightedClueId: string | null;
   onUseHint: () => void;
   onUseEraser: () => void;
+  onBuyHint: (qty: number, cost: number) => void;
+  onBuyEraser: (qty: number, cost: number) => void;
   freeHints: number;
   hintCost: number;
+  eraserCost: number;
   coins: number;
   erasers: number;
   hintMessage: string | null;
@@ -87,16 +90,21 @@ export const ClueBoard: React.FC<ClueBoardProps> = ({
   highlightedClueId,
   onUseHint,
   onUseEraser,
+  onBuyHint,
+  onBuyEraser,
   freeHints,
   hintCost,
+  eraserCost,
   coins,
   erasers,
   hintMessage,
 }) => {
   const [openClueIndex, setOpenClueIndex] = useState<number | null>(null);
+  const [shopModal, setShopModal] = useState<'hint' | 'eraser' | null>(null);
 
   useEffect(() => {
     setOpenClueIndex(null);
+    setShopModal(null);
   }, [level.id]);
 
   useEffect(() => {
@@ -131,11 +139,31 @@ export const ClueBoard: React.FC<ClueBoardProps> = ({
   const totalClues = level.clues.length;
   const checkedCount = checkedClues.size;
   const pct = totalClues > 0 ? Math.round((checkedCount / totalClues) * 100) : 0;
-  const canAffordHint = freeHints > 0 || coins >= hintCost;
 
   const activeClue = openClueIndex !== null ? level.clues[openClueIndex] ?? null : null;
   const activeClueChecked = activeClue ? checkedClues.has(activeClue.id) : false;
   const activeRefs = activeClue ? extractClueReferences(activeClue) : [];
+
+  const handleHintClick = () => {
+    if (freeHints > 0) {
+      onUseHint();
+    } else {
+      sound.tap();
+      setShopModal('hint');
+    }
+  };
+
+  const handleEraserClick = () => {
+    if (erasers > 0) {
+      onUseEraser();
+    } else {
+      sound.tap();
+      setShopModal('eraser');
+    }
+  };
+
+  const hintPack3Cost = Math.round(hintCost * 2.5);
+  const eraserPack3Cost = Math.round(eraserCost * 2.5);
 
   return (
     <section className="w-full flex flex-col">
@@ -161,54 +189,60 @@ export const ClueBoard: React.FC<ClueBoardProps> = ({
           </div>
         </div>
 
-        {/* Floating Power-Up Buttons: Lightbulb Hint + Eraser */}
+        {/* Floating Power-Up Buttons: Lightbulb Hint + Eraser (number badge disappears when 0; tap to buy with coins!) */}
         <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
-            onClick={onUseHint}
-            disabled={!canAffordHint}
+            onClick={handleHintClick}
             title={
               freeHints > 0
-                ? `Smart Hint (${freeHints} free left)`
-                : `Smart Hint (${hintCost} coins)`
+                ? `Smart Hint (${freeHints} left)`
+                : `No Smart Hints left — tap to buy with coins (${hintCost} coins)`
             }
             aria-label={
               freeHints > 0
-                ? `Use free smart hint, ${freeHints} remaining`
-                : `Use smart hint for ${hintCost} coins`
+                ? `Use smart hint, ${freeHints} remaining`
+                : `Buy smart hints with coins`
             }
             className={`relative w-12 h-12 sm:w-[54px] sm:h-[54px] rounded-full border-[3px] border-white shadow-[0_3px_0_rgba(0,0,0,0.28)] flex items-center justify-center transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D6E6E] ${
-              canAffordHint
+              freeHints > 0
                 ? 'bg-[#D93829] hover:bg-[#C42B1D]'
-                : 'bg-[#94A3B8] cursor-not-allowed opacity-75'
+                : 'bg-[#7A8B9C] hover:bg-[#64748B]'
             }`}
           >
             <LightbulbIcon size={28} />
-            <span
-              className={`absolute -top-1 -right-1 min-w-[22px] h-[22px] px-1 rounded-full border-2 border-white flex items-center justify-center font-display font-bold text-[11px] tabular-nums leading-none shadow-xs ${
-                freeHints > 0 ? 'bg-[#4BB543] text-white' : 'bg-[#231F20] text-[#FACC15]'
-              }`}
-            >
-              {freeHints > 0 ? freeHints : hintCost}
-            </span>
+            {freeHints > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[22px] h-[22px] px-1 rounded-full bg-[#4BB543] border-2 border-white text-white flex items-center justify-center font-display font-bold text-[11px] tabular-nums leading-none shadow-xs">
+                {freeHints}
+              </span>
+            )}
           </button>
 
           <button
             type="button"
-            onClick={onUseEraser}
-            disabled={erasers <= 0}
-            title="Magic Eraser: eliminates 2 wrong options on the selected cell, or unlocks a locked padlock!"
-            aria-label={`Use magic eraser, ${erasers} remaining`}
+            onClick={handleEraserClick}
+            title={
+              erasers > 0
+                ? `Magic Eraser (${erasers} left): eliminates 2 wrong options or unlocks a padlock`
+                : `No Magic Erasers left — tap to buy with coins (${eraserCost} coins)`
+            }
+            aria-label={
+              erasers > 0
+                ? `Use magic eraser, ${erasers} remaining`
+                : `Buy magic erasers with coins`
+            }
             className={`relative w-12 h-12 sm:w-[54px] sm:h-[54px] rounded-full border-[3px] border-white shadow-[0_3px_0_rgba(0,0,0,0.28)] flex items-center justify-center transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D6E6E] ${
               erasers > 0
                 ? 'bg-[#D93829] hover:bg-[#C42B1D]'
-                : 'bg-[#94A3B8] cursor-not-allowed opacity-75'
+                : 'bg-[#7A8B9C] hover:bg-[#64748B]'
             }`}
           >
             <EraserIcon size={27} />
-            <span className="absolute -top-1 -right-1 min-w-[22px] h-[22px] px-1 rounded-full bg-[#231F20] border-2 border-white text-white flex items-center justify-center font-display font-bold text-[11px] tabular-nums leading-none shadow-xs">
-              {erasers}
-            </span>
+            {erasers > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[22px] h-[22px] px-1 rounded-full bg-[#231F20] border-2 border-white text-white flex items-center justify-center font-display font-bold text-[11px] tabular-nums leading-none shadow-xs">
+                {erasers}
+              </span>
+            )}
           </button>
         </div>
       </div>
@@ -397,6 +431,150 @@ export const ClueBoard: React.FC<ClueBoardProps> = ({
                 className="py-2.5 px-5 rounded-xl bg-[#FDF7DF] hover:bg-white text-[#3B2E1E] font-display font-bold text-[15px] border-2 border-[#231F20] shadow-[0_3px_0_#231F20] active:translate-y-0.5 transition-all whitespace-nowrap"
               >
                 Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Buy Smart Hints / Magic Erasers with Coins Modal */}
+      {shopModal && (
+        <div
+          className="fixed inset-0 z-50 bg-[#1B2630]/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+          onClick={() => setShopModal(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={shopModal === 'hint' ? 'Buy Smart Hints' : 'Buy Magic Erasers'}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[390px] rounded-3xl bg-white border-[3px] border-[#231F20] shadow-[0_10px_0_rgba(0,0,0,0.24)] p-5 sm:p-6 text-center animate-pop-in"
+          >
+            <div className="flex items-center justify-between mb-2">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#242424] text-white font-display font-bold text-[13px] tabular-nums">
+                <CoinIcon size={16} />
+                {coins.toLocaleString()}
+              </div>
+              <button
+                type="button"
+                onClick={() => setShopModal(null)}
+                aria-label="Close shop"
+                className="w-8 h-8 rounded-xl bg-[#EEF5F9] hover:bg-[#DCEAF2] flex items-center justify-center text-[#2B2524]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="mx-auto w-14 h-14 rounded-full bg-[#D93829] border-[3px] border-[#231F20] shadow-[0_3px_0_#231F20] flex items-center justify-center mb-3">
+              {shopModal === 'hint' ? <LightbulbIcon size={30} /> : <EraserIcon size={29} />}
+            </div>
+
+            <h3 className="font-display font-bold text-[22px] text-[#2B2524] leading-tight">
+              {shopModal === 'hint' ? 'Out of Smart Hints!' : 'Out of Magic Erasers!'}
+            </h3>
+            <p className="mt-1 text-[13.5px] font-bold text-[#5D7282]">
+              {shopModal === 'hint'
+                ? 'Buy more Smart Hints with your coins to reveal any square.'
+                : 'Buy more Magic Erasers with your coins to cross out wrong items or unlock padlocks.'}
+            </p>
+
+            <div className="mt-4 flex flex-col gap-2.5">
+              {shopModal === 'hint' ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={coins < hintCost}
+                    onClick={() => {
+                      if (coins < hintCost) return;
+                      sound.unlock();
+                      onBuyHint(1, hintCost);
+                      setShopModal(null);
+                    }}
+                    className={`w-full py-3 px-4 rounded-2xl font-display font-bold text-[15.5px] border-2 border-[#231F20] inline-flex items-center justify-between transition-all ${
+                      coins >= hintCost
+                        ? 'bg-[#4BB543] hover:bg-[#3EA137] text-white shadow-[0_3px_0_#231F20] active:translate-y-0.5'
+                        : 'bg-[#E2E8F0] text-[#94A3B8] border-[#CBD5E1] cursor-not-allowed'
+                    }`}
+                  >
+                    <span>+1 Smart Hint</span>
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                      <CoinIcon size={17} /> {hintCost}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={coins < hintPack3Cost}
+                    onClick={() => {
+                      if (coins < hintPack3Cost) return;
+                      sound.unlock();
+                      onBuyHint(3, hintPack3Cost);
+                      setShopModal(null);
+                    }}
+                    className={`w-full py-3 px-4 rounded-2xl font-display font-bold text-[15.5px] border-2 border-[#231F20] inline-flex items-center justify-between transition-all ${
+                      coins >= hintPack3Cost
+                        ? 'bg-[#0D6E6E] hover:bg-[#095959] text-white shadow-[0_3px_0_#231F20] active:translate-y-0.5'
+                        : 'bg-[#E2E8F0] text-[#94A3B8] border-[#CBD5E1] cursor-not-allowed'
+                    }`}
+                  >
+                    <span>+3 Smart Hints (Save!)</span>
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                      <CoinIcon size={17} /> {hintPack3Cost}
+                    </span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    disabled={coins < eraserCost}
+                    onClick={() => {
+                      if (coins < eraserCost) return;
+                      sound.unlock();
+                      onBuyEraser(1, eraserCost);
+                      setShopModal(null);
+                    }}
+                    className={`w-full py-3 px-4 rounded-2xl font-display font-bold text-[15.5px] border-2 border-[#231F20] inline-flex items-center justify-between transition-all ${
+                      coins >= eraserCost
+                        ? 'bg-[#4BB543] hover:bg-[#3EA137] text-white shadow-[0_3px_0_#231F20] active:translate-y-0.5'
+                        : 'bg-[#E2E8F0] text-[#94A3B8] border-[#CBD5E1] cursor-not-allowed'
+                    }`}
+                  >
+                    <span>+1 Magic Eraser</span>
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                      <CoinIcon size={17} /> {eraserCost}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={coins < eraserPack3Cost}
+                    onClick={() => {
+                      if (coins < eraserPack3Cost) return;
+                      sound.unlock();
+                      onBuyEraser(3, eraserPack3Cost);
+                      setShopModal(null);
+                    }}
+                    className={`w-full py-3 px-4 rounded-2xl font-display font-bold text-[15.5px] border-2 border-[#231F20] inline-flex items-center justify-between transition-all ${
+                      coins >= eraserPack3Cost
+                        ? 'bg-[#0D6E6E] hover:bg-[#095959] text-white shadow-[0_3px_0_#231F20] active:translate-y-0.5'
+                        : 'bg-[#E2E8F0] text-[#94A3B8] border-[#CBD5E1] cursor-not-allowed'
+                    }`}
+                  >
+                    <span>+3 Magic Erasers (Save!)</span>
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                      <CoinIcon size={17} /> {eraserPack3Cost}
+                    </span>
+                  </button>
+                </>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setShopModal(null)}
+                className="w-full py-2.5 rounded-xl bg-[#F4F9FD] hover:bg-[#E4F0F8] text-[#496275] font-display font-bold text-[14px] border-2 border-[#CBDCE7]"
+              >
+                Cancel
               </button>
             </div>
           </div>

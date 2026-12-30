@@ -70,6 +70,8 @@ interface CapacitorWindow extends Window {
 }
 
 const CUSTOM_SOURCE_STORAGE_KEY = 'picture_perfect_ota_source_v1';
+const DISMISSED_RELEASE_STORAGE_KEY = 'picture_perfect_ota_dismissed_v1';
+const AUTO_CHECK_COOLDOWN_MS = 30 * 60 * 1000; // Check silently at most once every 30 minutes
 
 export const BUILD_APP_VERSION: string =
   typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '1.0.0';
@@ -122,6 +124,31 @@ export function getEffectiveOtaSource(customSource?: string): string {
   if (DEFAULT_OTA_MANIFEST_URL.trim()) return DEFAULT_OTA_MANIFEST_URL.trim();
   if (DEFAULT_GITHUB_REPO.trim()) return DEFAULT_GITHUB_REPO.trim();
   return '';
+}
+
+export function getReleaseKey(release: OtaReleaseInfo | null): string {
+  if (!release) return '';
+  return `${normalizeVersion(release.version)}@${release.buildTime ?? ''}`;
+}
+
+export function getDismissedReleaseKey(): string {
+  try {
+    return localStorage.getItem(DISMISSED_RELEASE_STORAGE_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function setDismissedReleaseKey(key: string): void {
+  try {
+    if (key) {
+      localStorage.setItem(DISMISSED_RELEASE_STORAGE_KEY, key);
+    } else {
+      localStorage.removeItem(DISMISSED_RELEASE_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 function normalizeVersion(raw: string): string {
@@ -234,6 +261,7 @@ class OtaUpdaterManager {
   private initialized = false;
   private swRegistration: ServiceWorkerRegistration | null = null;
   private activeBundleVersion: string = BUILD_APP_VERSION;
+  private lastAutoCheckTimestamp = 0;
   private state: OtaState = {
     currentVersion: BUILD_APP_VERSION,
     buildTime: BUILD_TIME,
@@ -297,35 +325,24 @@ class OtaUpdaterManager {
       try {
         const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
         this.swRegistration = reg;
-        reg.addEventListener('updatefound', () => {
-          const installing = reg.installing;
-          if (!installing) return;
-          installing.addEventListener('statechange', () => {
-            if (installing.state === 'installed' && navigator.serviceWorker.controller) {
-              this.patch({
-                status: 'available',
-                availableRelease: this.state.availableRelease ?? {
-                  version: 'New Web Build',
-                  notes: 'A newer version of Picture Perfect is ready to load.',
-                  source: 'web-ota',
-                },
-                message: 'A new update is ready to install.',
-              });
-            }
-          });
-        });
       } catch {
         // Service worker registration may be restricted in some preview iframes
       }
     }
 
-    // Quietly check for updates shortly after launch and whenever the player returns to the app
-    window.setTimeout(() => {
-      void this.checkForUpdates(true);
-    }, 3500);
+    // Only run silent background checks in production builds (or if a custom OTA feed was set).
+    // Never spam checks every minute — respect a 30-minute cooldown between background checks.
+    const shouldAutoCheck = () =>
+      import.meta.env.PROD || Boolean(getEffectiveOtaSource(this.state.customSource));
+
+    if (shouldAutoCheck()) {
+      window.setTimeout(() => {
+        void this.checkForUpdates(true);
+      }, 4500);
+    }
 
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && shouldAutoCheck()) {
         void this.checkForUpdates(true);
       }
     });
@@ -346,6 +363,15 @@ class OtaUpdaterManager {
       return false;
     }
 
+    // Enforce cooldown on silent background checks so we never nag or spam network calls
+    const nowMs = Date.now();
+    if (silent && nowMs - this.lastAutoCheckTimestamp < AUTO_CHECK_COOLDOWN_MS) {
+      return false;
+    }
+    if (silent) {
+      this.lastAutoCheckTimestamp = nowMs;
+    }
+
     if (!silent) {
       this.patch({ status: 'checking', message: 'Checking for OTA updates…', progress: 0 });
     }
@@ -358,6 +384,7 @@ class OtaUpdaterManager {
     try {
       const effectiveSource = getEffectiveOtaSource(this.state.customSource);
       let remote: OtaReleaseInfo | null = null;
+      let checkedLocalVersionJson = false;
 
       if (effectiveSource) {
         const ghSlug = parseGitHubRepoSlug(effectiveSource);
@@ -368,6 +395,7 @@ class OtaUpdaterManager {
         }
       } else if (!isNativeCapacitor()) {
         // Web/PWA fallback: check live ./version.json on the current server
+        checkedLocalVersionJson = true;
         remote = await fetchFromJsonManifest('./version.json');
       } else {
         if (!silent) {
@@ -385,13 +413,22 @@ class OtaUpdaterManager {
         this.swRegistration.update().catch(() => {});
       }
 
-      const isNewer =
-        compareVersions(remote.version, this.activeBundleVersion) > 0 ||
-        (Boolean(remote.buildTime) &&
-          Boolean(BUILD_TIME) &&
-          remote.buildTime !== BUILD_TIME &&
-          normalizeVersion(remote.version) === normalizeVersion(this.activeBundleVersion) &&
-          new Date(remote.buildTime!).getTime() > new Date(BUILD_TIME).getTime());
+      const versionDelta = compareVersions(remote.version, this.activeBundleVersion);
+      // Only compare buildTime for same-version production web deployments via ./version.json.
+      // Never compare GitHub release published_at against BUILD_TIME (published_at is always a few
+      // minutes later than the APK build timestamp for the exact same release!).
+      const isNewerWebBuild =
+        checkedLocalVersionJson &&
+        import.meta.env.PROD &&
+        versionDelta === 0 &&
+        Boolean(remote.buildTime) &&
+        Boolean(BUILD_TIME) &&
+        remote.buildTime !== BUILD_TIME &&
+        new Date(remote.buildTime!).getTime() > new Date(BUILD_TIME).getTime() + 5000;
+
+      // On native Android, only treat as an actionable OTA update if an ota-bundle.zip exists
+      const canInstallOnCurrentPlatform = !isNativeCapacitor() || Boolean(remote.bundleUrl);
+      const isNewer = (versionDelta > 0 || isNewerWebBuild) && canInstallOnCurrentPlatform;
 
       if (isNewer) {
         this.patch({
@@ -411,7 +448,11 @@ class OtaUpdaterManager {
           message: `You're on the latest version (v${this.activeBundleVersion}).`,
         });
       } else {
-        this.patch({ lastCheckedAt: nowLabel });
+        this.patch({
+          status: this.state.status === 'available' ? 'up-to-date' : this.state.status,
+          availableRelease: null,
+          lastCheckedAt: nowLabel,
+        });
       }
       return false;
     } catch (err) {

@@ -165,7 +165,7 @@ const BLUEPRINTS: Record<ScenarioTheme, ScenarioBlueprint> = {
     colPrefix: 'Shelf',
     colStyle: 'letter',
     subjectNoun: 'shelf',
-    splitRow: 'ingredient',
+    splitRow: 'flask',
     rows4: ['alchemist', 'flask', 'ingredient', 'effect'],
     rows5: ['alchemist', 'flask', 'ingredient', 'effect'],
     pools: {
@@ -382,7 +382,7 @@ const BLUEPRINTS: Record<ScenarioTheme, ScenarioBlueprint> = {
     colPrefix: 'Case',
     colStyle: 'letter',
     subjectNoun: 'exhibit',
-    splitRow: 'artifact',
+    splitRow: 'displayCase',
     rows4: ['galleryColor', 'artifact', 'era', 'displayCase'],
     rows5: ['galleryColor', 'artifact', 'era', 'displayCase'],
     pools: {
@@ -598,7 +598,7 @@ const BLUEPRINTS: Record<ScenarioTheme, ScenarioBlueprint> = {
     colPrefix: 'Zone',
     colStyle: 'letter',
     subjectNoun: 'animal',
-    splitRow: 'animalDiet',
+    splitRow: 'animalTrait',
     rows4: ['wildAnimal', 'habitat', 'animalDiet', 'animalTrait'],
     rows5: ['wildAnimal', 'habitat', 'animalDiet', 'animalTrait'],
     pools: {
@@ -1009,24 +1009,37 @@ const THEME_SCHEDULE: ScenarioTheme[] = (() => {
   return seq;
 })();
 
-/**
- * Deterministically generates a 100% uniquely solvable, lock-safe puzzle level for any id (1..500).
- * Zero easy giveaways: no rule-filler cards, no direct links to pre-revealed starter cells,
- * prefers multi-step chains, ambiguous-side neighbor deductions, between clues, and half/end exclusions!
- */
-export function generateProceduralLevel(id: number): PuzzleLevel {
-  const rng = createRng(id * 2654435761 + 1013904223);
-  const isHard = id % 5 === 0;
+export interface CustomLevelConfig {
+  theme: ScenarioTheme;
+  title: string;
+  subtitle: string;
+  colCount?: number;
+  rowCount?: number;
+  isHard?: boolean;
+}
 
-  const theme = THEME_SCHEDULE[(id - 1) % THEME_SCHEDULE.length];
+/**
+ * Deterministically generates a 100% uniquely solvable, lock-safe puzzle level for any id (1..500),
+ * or a themed Story Mode puzzle when `custom` is supplied.
+ */
+export function generateProceduralLevel(
+  id: number,
+  custom?: CustomLevelConfig
+): PuzzleLevel {
+  const rng = createRng(id * 2654435761 + 1013904223);
+  const isHard = custom ? Boolean(custom.isHard) : id % 5 === 0;
+
+  const theme = custom?.theme ?? THEME_SCHEDULE[(id - 1) % THEME_SCHEDULE.length];
   const bp = BLUEPRINTS[theme];
   const appearanceIdx = Math.floor((id - 1) / ALL_THEMES.length);
   const variantPrefixes = COLUMN_LABEL_VARIANTS[theme];
-  const colPrefix = variantPrefixes[appearanceIdx % variantPrefixes.length];
+  const colPrefix = custom ? bp.colPrefix : variantPrefixes[appearanceIdx % variantPrefixes.length];
   const effectiveBp: ScenarioBlueprint = { ...bp, colPrefix };
 
   const maxColsForTheme = theme === 'cafe' ? 4 : 5;
-  const colCount = isHard
+  const colCount = custom?.colCount
+    ? Math.min(maxColsForTheme, Math.max(3, custom.colCount))
+    : isHard
     ? maxColsForTheme
     : id <= 12
     ? 4
@@ -1035,10 +1048,13 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
     : 4;
 
   const useFiveRows =
-    (isHard && (theme === 'architect' || theme === 'profile')) ||
-    (theme === 'profile' && (id >= 9 || rng() < 0.65));
+    !custom?.rowCount &&
+    ((isHard && (theme === 'architect' || theme === 'profile')) ||
+      (theme === 'profile' && (id >= 9 || rng() < 0.65)));
 
-  const rows: RowId[] = useFiveRows
+  const rows: RowId[] = custom?.rowCount
+    ? bp.rows4.slice(0, Math.min(bp.rows4.length, Math.max(3, custom.rowCount)))
+    : useFiveRows
     ? [...bp.rows5]
     : id <= 4 && !isHard
     ? bp.rows4.slice(0, 3)
@@ -1049,34 +1065,180 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
   const solution: Partial<Record<RowId, CellSolution[]>> = {};
   const options: Partial<Record<RowId, CellValue[]>> = {};
 
-  // Duplicate-value colored-border rows
-  const dupEligibleRows = rows.filter((r) => r !== 'duration');
-  const dupRowCount = isHard ? Math.min(2, dupEligibleRows.length) : id >= 3 ? 1 : 0;
+  // Natural real-world pairings (e.g., bunny -> carrot, cat -> fish, dog -> bone, panda -> bamboo)
+  // Ensures logically matched objects never pair absurdly (like a bunny eating fish!).
+  interface NaturalPairingRule {
+    anchorRow: RowId;
+    dependentRow: RowId;
+    map: Record<string, CellValue>;
+    /** Anchor values that share the same dependent value and should not appear together in one level */
+    mutuallyExclusiveAnchors?: [CellValue, CellValue][];
+  }
+
+  const THEME_NATURAL_PAIRINGS: Partial<Record<ScenarioTheme, NaturalPairingRule[]>> = {
+    pet: [
+      {
+        anchorRow: 'petAnimal',
+        dependentRow: 'treat',
+        map: {
+          dog: 'bone',
+          cat: 'fish',
+          bunny: 'carrot',
+          fox: 'berry',
+          hamster: 'biscuit',
+          owl: 'fish',
+        },
+        mutuallyExclusiveAnchors: [['cat', 'owl']],
+      },
+    ],
+    animal: [
+      {
+        anchorRow: 'wildAnimal',
+        dependentRow: 'habitat',
+        map: {
+          lion: 'savanna',
+          panda: 'bambooWoods',
+          penguin: 'arcticIce',
+          elephant: 'rainforest',
+          foxWild: 'meadow',
+        },
+      },
+      {
+        anchorRow: 'wildAnimal',
+        dependentRow: 'animalDiet',
+        map: {
+          lion: 'steakDiet',
+          panda: 'bambooDiet',
+          penguin: 'fishDiet',
+          elephant: 'leavesDiet',
+          foxWild: 'berriesDiet',
+        },
+      },
+    ],
+    food: [
+      {
+        anchorRow: 'dish',
+        dependentRow: 'cuisine',
+        map: {
+          sushi: 'japanese',
+          pizza: 'italian',
+          taco: 'mexican',
+          ramen: 'korean',
+          burger: 'filipino',
+        },
+      },
+    ],
+    museum: [
+      {
+        anchorRow: 'artifact',
+        dependentRow: 'era',
+        map: {
+          fossil: 'prehistoric',
+          vase: 'ancient',
+          mask: 'ancient',
+          relicCrown: 'medieval',
+          scroll: 'vintage',
+          meteor: 'future',
+        },
+        mutuallyExclusiveAnchors: [['vase', 'mask']],
+      },
+    ],
+    places: [
+      {
+        anchorRow: 'place',
+        dependentRow: 'souvenir',
+        map: {
+          beach: 'shell',
+          alps: 'snowglobe',
+          harbor: 'compass',
+          forest: 'lantern',
+          desert: 'postcard',
+          castle: 'lantern',
+        },
+        mutuallyExclusiveAnchors: [['forest', 'castle']],
+      },
+      {
+        anchorRow: 'place',
+        dependentRow: 'weather',
+        map: {
+          beach: 'sunny',
+          alps: 'snowy',
+          harbor: 'windy',
+          forest: 'rainy',
+          desert: 'starry',
+          castle: 'starry',
+        },
+        mutuallyExclusiveAnchors: [['desert', 'castle']],
+      },
+    ],
+    potion: [
+      {
+        anchorRow: 'ingredient',
+        dependentRow: 'effect',
+        map: {
+          feather: 'flight',
+          herb: 'heal',
+          starlight: 'glow',
+          crystal: 'luck',
+          mushroom: 'invis',
+        },
+      },
+    ],
+  };
+
+  const activePairings = (THEME_NATURAL_PAIRINGS[theme] ?? []).filter(
+    (rule) => rows.includes(rule.anchorRow) && rows.includes(rule.dependentRow)
+  );
+  const pairingByDependent = new Map<RowId, NaturalPairingRule>(
+    activePairings.map((rule) => [rule.dependentRow, rule])
+  );
+  const protectedAnchorRows = new Set<RowId>(activePairings.map((r) => r.anchorRow));
+  const protectedDependentRows = new Set<RowId>(activePairings.map((r) => r.dependentRow));
+
+  // Duplicate-value colored-border rows (never break natural pairings!)
+  const dupEligibleRows = rows.filter(
+    (r) => r !== 'duration' && !protectedAnchorRows.has(r) && !protectedDependentRows.has(r)
+  );
+  const dupRowCount = isHard ? Math.min(2, dupEligibleRows.length) : id >= 3 ? Math.min(1, dupEligibleRows.length) : 0;
   const dupRows = new Set<RowId>(shuffle(dupEligibleRows, rng).slice(0, dupRowCount));
 
   // Diagonally split 2-object cells (extra frequent inside Desk Drawers & Life Profiles!)
   const splitCells = new Set<CellKey>();
+  const canSplitRow = (r: RowId) =>
+    rows.includes(r) &&
+    !dupRows.has(r) &&
+    !protectedAnchorRows.has(r) &&
+    !protectedDependentRows.has(r);
+
   if (isHard) {
-    if (rows.includes(bp.splitRow) && !dupRows.has(bp.splitRow)) {
+    if (canSplitRow(bp.splitRow)) {
       splitCells.add(makeCellKey(bp.splitRow, Math.floor(rng() * colCount)));
     }
-    if (theme === 'architect' && rows.includes('person') && !dupRows.has('person')) {
+    if (theme === 'architect' && canSplitRow('person')) {
       splitCells.add(makeCellKey('person', Math.floor(rng() * colCount)));
     }
-    if (theme === 'profile' && rows.includes('achievement') && !dupRows.has('achievement')) {
+    if (theme === 'profile' && canSplitRow('achievement')) {
       splitCells.add(makeCellKey('achievement', Math.floor(rng() * colCount)));
     }
-  } else if (
-    id >= 6 &&
-    (theme === 'drawer' || rng() < 0.72) &&
-    rows.includes(bp.splitRow) &&
-    !dupRows.has(bp.splitRow)
-  ) {
+  } else if (id >= 6 && (theme === 'drawer' || rng() < 0.72) && canSplitRow(bp.splitRow)) {
     splitCells.add(makeCellKey(bp.splitRow, Math.floor(rng() * colCount)));
   }
 
   for (const r of rows) {
     const pool = bp.pools[r] ?? [];
+
+    // Naturally paired dependent rows (e.g. petAnimal -> treat) are resolved cleanly after their anchor row
+    const pairingRule = pairingByDependent.get(r);
+    if (pairingRule && solution[pairingRule.anchorRow]) {
+      const anchorVals = solution[pairingRule.anchorRow]!;
+      const mappedRow: CellValue[] = anchorVals.map((anchorSol) => {
+        const primaryAnchor = getSolutionValues(anchorSol)[0];
+        return pairingRule.map[primaryAnchor] ?? pool[0];
+      });
+      solution[r] = mappedRow;
+      options[r] = shuffle(Array.from(new Set(mappedRow)), rng);
+      continue;
+    }
 
     if (r === 'duration') {
       const ratioSets: DurationId[][] = [
@@ -1141,6 +1303,34 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
 
       solution[r] = rowArr as CellSolution[];
       options[r] = shuffle(Array.from(usedOpts), rng);
+      continue;
+    }
+
+    // For protected anchor rows, avoid selecting two mutually-exclusive items whose paired objects collide
+    if (protectedAnchorRows.has(r)) {
+      const rulesForAnchor = activePairings.filter((rule) => rule.anchorRow === r);
+      const shuffledPool = shuffle(pool, rng);
+      const chosen: CellValue[] = [];
+      for (const candidate of shuffledPool) {
+        if (chosen.length >= colCount) break;
+        const conflicts = rulesForAnchor.some((rule) =>
+          (rule.mutuallyExclusiveAnchors ?? []).some(
+            ([a, b]) =>
+              (candidate === a && chosen.includes(b)) ||
+              (candidate === b && chosen.includes(a))
+          )
+        );
+        if (!conflicts) {
+          chosen.push(candidate);
+        }
+      }
+      // Fallback if colCount ever exceeds non-conflicting pool
+      for (const candidate of shuffledPool) {
+        if (chosen.length >= colCount) break;
+        if (!chosen.includes(candidate)) chosen.push(candidate);
+      }
+      solution[r] = chosen;
+      options[r] = shuffle(chosen, rng);
       continue;
     }
 
@@ -1658,8 +1848,10 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
     id,
     theme,
     themeLabel: bp.themeLabel,
-    title: baseTitle,
-    subtitle: `${bp.themeLabel} · ${colCount} Columns · ${isHard ? 'Hard Challenge' : difficulty}`,
+    title: custom?.title ?? baseTitle,
+    subtitle:
+      custom?.subtitle ??
+      `${bp.themeLabel} · ${colCount} Columns · ${isHard ? 'Hard Challenge' : difficulty}`,
     difficulty,
     isHardLevel: isHard,
     columnNames,
@@ -1675,3 +1867,45 @@ export function generateProceduralLevel(id: number): PuzzleLevel {
     clues: finalClues,
   };
 }
+
+/**
+ * Generates a dedicated themed logic-grid PuzzleLevel for a Story Mode chapter,
+ * with shuffled picker options so choices never line up with the solution order.
+ */
+export function generateStoryChapterLevel(
+  chapterId: number,
+  config: CustomLevelConfig
+): PuzzleLevel {
+  const seedId = 9000 + chapterId * 37;
+  const level = generateProceduralLevel(seedId, config);
+  const rng = createRng(seedId * 1664525 + 1013904223);
+  const scrambledOptions: PuzzleLevel['options'] = {};
+
+  for (const row of level.rows) {
+    const opts = [...(level.options[row] ?? [])];
+    const orderedUnique: string[] = [];
+    for (const s of level.solution[row] ?? []) {
+      for (const v of getSolutionValues(s)) {
+        if (!orderedUnique.includes(v)) orderedUnique.push(v);
+      }
+    }
+    if (opts.length > 1) {
+      for (let attempt = 0; attempt < 8; attempt++) {
+        for (let i = opts.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          [opts[i], opts[j]] = [opts[j], opts[i]];
+        }
+        const matchesSameIndex = opts.filter((v, idx) => orderedUnique[idx] === v).length;
+        if (matchesSameIndex <= 1) break;
+      }
+    }
+    scrambledOptions[row] = opts;
+  }
+
+  return {
+    ...level,
+    id: chapterId,
+    options: scrambledOptions,
+  };
+}
+

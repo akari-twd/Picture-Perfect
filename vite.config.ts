@@ -7,9 +7,7 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   const base = process.env.VITE_BASE_PATH || '/';
   const buildTime = new Date().toISOString();
-  const appVersion =
-    (process.env.VITE_APP_VERSION || '').trim() ||
-    `1.0.${Math.floor(Date.now() / 60000) % 100000}`;
+  const appVersion = (process.env.VITE_APP_VERSION || '').trim() || '1.0.0';
   const otaManifestUrl = (process.env.VITE_OTA_MANIFEST_URL || '').trim();
   const githubRepo = (process.env.VITE_GITHUB_REPO || '').trim();
 

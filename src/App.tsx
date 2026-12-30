@@ -25,7 +25,13 @@ import {
 } from './data/storyData';
 import { sound } from './utils/sound';
 import { MusicTrackId, music } from './utils/music';
-import { OtaState, otaUpdater } from './utils/otaUpdater';
+import {
+  OtaState,
+  getDismissedReleaseKey,
+  getReleaseKey,
+  otaUpdater,
+  setDismissedReleaseKey,
+} from './utils/otaUpdater';
 import { CoinIcon, HeartIcon } from './components/GameIcons';
 import { ROW_LABELS, THEME_STYLE, getUnifiedItemMeta } from './components/ScenarioIcons';
 import { RocketGrid } from './components/RocketGrid';
@@ -47,6 +53,7 @@ import {
 
 const STORAGE_KEY = 'picture_perfect_progress_v3';
 const HINT_COST = 30;
+const ERASER_COST = 25;
 const REFILL_COST = 50;
 
 const DEFAULT_PROGRESS: PlayerProgress = {
@@ -224,16 +231,13 @@ export default function App() {
   const [storyProgress, setStoryProgress] = useState<StoryProgress>(() => loadStoryProgress());
   const [storyMusicTheme, setStoryMusicTheme] = useState<ScenarioTheme>('drawer');
   const [otaState, setOtaState] = useState<OtaState>(() => otaUpdater.getState());
-  const [otaBannerDismissed, setOtaBannerDismissed] = useState(false);
+  const [dismissedOtaKey, setDismissedOtaKey] = useState<string>(() => getDismissedReleaseKey());
 
   const timersRef = useRef<number[]>([]);
 
   useEffect(() => {
     const unsub = otaUpdater.subscribe((next) => {
       setOtaState(next);
-      if (next.status === 'available') {
-        setOtaBannerDismissed(false);
-      }
     });
     void otaUpdater.init();
     return unsub;
@@ -757,7 +761,7 @@ export default function App() {
 
   const handleUseHint = useCallback(() => {
     if (gameState !== 'PLAYING') return;
-    if (progress.freeHints <= 0 && progress.coins < HINT_COST) return;
+    if (progress.freeHints <= 0) return;
 
     let targetKey: CellKey | null = null;
     if (
@@ -808,11 +812,7 @@ export default function App() {
     const nextVal = solVals.find((v) => !alreadyPlaced.includes(v));
     if (!nextVal) return;
 
-    setProgress((prev) =>
-      prev.freeHints > 0
-        ? { ...prev, freeHints: prev.freeHints - 1 }
-        : { ...prev, coins: Math.max(0, prev.coins - HINT_COST) }
-    );
+    setProgress((prev) => ({ ...prev, freeHints: Math.max(0, prev.freeHints - 1) }));
 
     const matchingClue = level.clues.find((c) => c.helpsCells?.includes(targetKey!));
     const colName = level.columnNames[col];
@@ -833,10 +833,31 @@ export default function App() {
     getLockRemaining,
     level,
     levelState.revealedItems,
-    progress.coins,
     progress.freeHints,
     selectedCell,
   ]);
+
+  const handleBuyHint = useCallback((qty: number, cost: number) => {
+    setProgress((prev) => {
+      if (prev.coins < cost) return prev;
+      return {
+        ...prev,
+        coins: prev.coins - cost,
+        freeHints: prev.freeHints + qty,
+      };
+    });
+  }, []);
+
+  const handleBuyEraser = useCallback((qty: number, cost: number) => {
+    setProgress((prev) => {
+      if (prev.coins < cost) return prev;
+      return {
+        ...prev,
+        coins: prev.coins - cost,
+        erasers: prev.erasers + qty,
+      };
+    });
+  }, []);
 
   const handleUseEraser = useCallback(() => {
     if (gameState !== 'PLAYING' || progress.erasers <= 0) return;
@@ -1114,11 +1135,24 @@ export default function App() {
     otaUpdater.setCustomSource(source);
   };
 
-  const otaBannerElement = !otaBannerDismissed && (
+  const availableOtaKey = getReleaseKey(otaState.availableRelease);
+  const isOtaBusy = otaState.status === 'downloading' || otaState.status === 'installing';
+  const showOtaBanner =
+    isOtaBusy ||
+    (otaState.status === 'available' &&
+      Boolean(availableOtaKey) &&
+      availableOtaKey !== dismissedOtaKey);
+
+  const otaBannerElement = showOtaBanner && (
     <OtaUpdateBanner
       otaState={otaState}
       onInstall={handleInstallOta}
-      onDismiss={() => setOtaBannerDismissed(true)}
+      onDismiss={() => {
+        if (availableOtaKey) {
+          setDismissedReleaseKey(availableOtaKey);
+          setDismissedOtaKey(availableOtaKey);
+        }
+      }}
     />
   );
 
@@ -1198,6 +1232,26 @@ export default function App() {
           storyProgress={storyProgress}
           onUpdateStoryProgress={setStoryProgress}
           onChangeChapterMusic={setStoryMusicTheme}
+          coins={progress.coins}
+          freeHints={progress.freeHints}
+          hintCost={HINT_COST}
+          eraserCost={ERASER_COST}
+          erasers={progress.erasers}
+          refillCost={REFILL_COST}
+          onConsumeHint={() =>
+            setProgress((prev) => ({ ...prev, freeHints: Math.max(0, prev.freeHints - 1) }))
+          }
+          onConsumeEraser={() =>
+            setProgress((prev) => ({ ...prev, erasers: Math.max(0, prev.erasers - 1) }))
+          }
+          onBuyHint={handleBuyHint}
+          onBuyEraser={handleBuyEraser}
+          onSpendRefillCoins={() =>
+            setProgress((prev) => ({ ...prev, coins: Math.max(0, prev.coins - REFILL_COST) }))
+          }
+          onAwardStoryCoins={(amount) =>
+            setProgress((prev) => ({ ...prev, coins: prev.coins + amount }))
+          }
           musicEnabled={musicEnabled}
           onToggleMusic={() => {
             sound.tap();
@@ -1454,8 +1508,11 @@ export default function App() {
             highlightedClueId={highlightedClueId}
             onUseHint={handleUseHint}
             onUseEraser={handleUseEraser}
+            onBuyHint={handleBuyHint}
+            onBuyEraser={handleBuyEraser}
             freeHints={progress.freeHints}
             hintCost={HINT_COST}
+            eraserCost={ERASER_COST}
             coins={progress.coins}
             erasers={progress.erasers}
             hintMessage={hintMessage}
