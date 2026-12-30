@@ -376,7 +376,7 @@ export function findMatchGroups(
 }
 
 /**
- * Checks if swapping a and b is a legal move (special combo OR 3+ line OR 2×2 square).
+ * Checks if swapping a and b is a legal move (any special candy move, special combo, 3+ line, or 2×2 square).
  */
 export function isValidSwap(
   board: CandyBoard,
@@ -390,11 +390,8 @@ export function isValidSwap(
   const tileB = board[b.row]?.[b.col];
   if (!tileA || !tileB) return false;
 
-  if (tileA.special === 'color-bomb' || tileB.special === 'color-bomb') {
-    return true;
-  }
-
-  if (tileA.special !== 'none' && tileB.special !== 'none') {
+  // Any special candy (Striped, Wrapped, Fish, Color Bomb) can be moved directly to trigger/combine!
+  if (tileA.special !== 'none' || tileB.special !== 'none') {
     return true;
   }
 
@@ -405,7 +402,8 @@ export function isValidSwap(
 }
 
 /**
- * Finds the first available valid swap on the board (used for hints and deadlock detection).
+ * Finds the best available valid swap on the board (used for hints and deadlock detection).
+ * Priority: (1) Special+Special or Color Bomb combo, (2) Real 3+/2x2 match, (3) Single special move.
  */
 export function findAnyValidMove(
   board: CandyBoard,
@@ -414,7 +412,7 @@ export function findAnyValidMove(
   const rows = board.length;
   const cols = board[0]?.length ?? 0;
 
-  // Prefer special combos first
+  // 1. Prefer special combos (two specials or Color Bomb + any)
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const a = { row: r, col: c };
@@ -424,15 +422,46 @@ export function findAnyValidMove(
       ];
       for (const b of neighbors) {
         if (b.row >= rows || b.col >= cols) continue;
+        if (blockedSet.has(posKey(a.row, a.col)) || blockedSet.has(posKey(b.row, b.col))) continue;
         const ta = board[a.row][a.col];
         const tb = board[b.row][b.col];
-        if (ta && tb && (ta.special !== 'none' || tb.special !== 'none')) {
-          if (isValidSwap(board, a, b, blockedSet)) return [a, b];
+        if (!ta || !tb) continue;
+        if (
+          ta.special === 'color-bomb' ||
+          tb.special === 'color-bomb' ||
+          (ta.special !== 'none' && tb.special !== 'none')
+        ) {
+          return [a, b];
         }
       }
     }
   }
 
+  // 2. Prefer swaps that form a real 3+ or 2×2 match
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const a = { row: r, col: c };
+      const neighbors = [
+        { row: r, col: c + 1 },
+        { row: r + 1, col: c },
+      ];
+      for (const b of neighbors) {
+        if (b.row >= rows || b.col >= cols) continue;
+        if (blockedSet.has(posKey(a.row, a.col)) || blockedSet.has(posKey(b.row, b.col))) continue;
+        const ta = board[a.row][a.col];
+        const tb = board[b.row][b.col];
+        if (!ta || !tb) continue;
+        const testBoard = cloneBoard(board);
+        testBoard[a.row][a.col] = tb;
+        testBoard[b.row][b.col] = ta;
+        if (findMatchGroups(testBoard).length > 0) {
+          return [a, b];
+        }
+      }
+    }
+  }
+
+  // 3. Fallback: moving a single special candy anywhere adjacent
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const a = { row: r, col: c };
@@ -627,7 +656,14 @@ export function evaluateSingleSpecialActivation(
   }
 
   if (tile.special === 'fish') {
-    const targets = pickBestFishTargets(board, ctx, blockedSet, new Set([posKey(pos.row, pos.col)]), 1);
+    // Delete orthogonal beside candies (up, down, left, right) around the Fish
+    addCell(pos.row - 1, pos.col);
+    addCell(pos.row + 1, pos.col);
+    addCell(pos.row, pos.col - 1);
+    addCell(pos.row, pos.col + 1);
+
+    // And swim to the highest-priority target tile that isn't already cleared!
+    const targets = pickBestFishTargets(board, ctx, blockedSet, cleared, 1);
     for (const target of targets) {
       addCell(target.row, target.col);
       fishFlights.push({
@@ -640,7 +676,7 @@ export function evaluateSingleSpecialActivation(
         payload: 'none',
       });
     }
-    return { clearedKeys: cleared, beams, fishFlights, label: 'Candy Fish!', bonusPoints: 180 };
+    return { clearedKeys: cleared, beams, fishFlights, label: 'Candy Fish!', bonusPoints: 220 };
   }
 
   if (tile.special === 'color-bomb') {

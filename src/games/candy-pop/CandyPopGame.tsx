@@ -51,13 +51,29 @@ import { CandySprite, FrostingTileIcon, LollipopHammerIcon } from './CandyArt';
 import { CoinIcon } from '../../components/GameIcons';
 import { StarIcon } from '../../components/Modals';
 import { sound } from '../../utils/sound';
+import {
+  candyMusic,
+  playComboVoice,
+  playSugarCrush,
+  preloadCandyAudio,
+  stopCandyVoice,
+} from './audio';
 
 const HAMMER_COST = 30;
 const SHUFFLE_COST = 25;
 const COLOR_BOMB_COST = 40;
 const EXTRA_MOVES_COST = 50;
 
-const COMBO_CALLOUTS = ['', 'Sweet!', 'Tasty!', 'Delicious!', 'Divine!', 'Sugar Crush!'];
+const COMBO_CALLOUTS = [
+  '',
+  'Sweet!',
+  'Sweet!',
+  'Tasty!',
+  'Juicy!',
+  'Delicious!',
+  'Divine!',
+  'Marvelous!',
+];
 
 interface CandyPopGameProps {
   candyProgress: CandyProgress;
@@ -66,6 +82,8 @@ interface CandyPopGameProps {
   onAddCoins: (amount: number) => void;
   onSpendCoins: (amount: number) => boolean;
   musicEnabled: boolean;
+  musicVolume: number;
+  isSynthPreviewing?: boolean;
   onToggleMusic: () => void;
   onOpenSettings: () => void;
   onGoHome: () => void;
@@ -91,6 +109,8 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
   onAddCoins,
   onSpendCoins,
   musicEnabled,
+  musicVolume,
+  isSynthPreviewing = false,
   onToggleMusic,
   onOpenSettings,
   onGoHome,
@@ -169,6 +189,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
 
   const startLevel = useCallback((levelId: number) => {
     runTokenRef.current += 1;
+    stopCandyVoice();
     const cfg = getCandyLevelById(levelId);
     const freshBoard = generateInitialBoard(cfg);
     const freshFrosting = { ...cfg.frosting };
@@ -197,12 +218,20 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
     onUpdateCandyProgress((prev) => ({ ...prev, currentLevelId: cfg.id }));
   }, [onUpdateCandyProgress]);
 
-  // Cancel any in-flight cascades on unmount
+  // Preload voice clips & stop music/voices cleanly on unmount
   useEffect(() => {
+    preloadCandyAudio();
     return () => {
       runTokenRef.current += 1;
+      candyMusic.stop();
+      stopCandyVoice();
     };
   }, []);
+
+  // Keep Candy Crush Score OST synced with music toggle & volume slider
+  useEffect(() => {
+    candyMusic.sync(musicEnabled && !isSynthPreviewing, musicVolume);
+  }, [isSynthPreviewing, musicEnabled, musicVolume]);
 
   // Gentle auto-hint after 4.5s of idle time so players never feel stuck
   useEffect(() => {
@@ -253,13 +282,19 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
 
       if (goalsComplete) {
         const moveBonus = nextMoves * 150;
+        const isSuperCrush = moveBonus >= 750;
         const finalScore = scoreRef.current + moveBonus;
+        playSugarCrush(isSuperCrush);
         if (moveBonus > 0) {
           setScore(finalScore);
           scoreRef.current = finalScore;
-          triggerCallout(`+${moveBonus} Move Bonus!`);
-          await sleep(420);
+          triggerCallout(
+            isSuperCrush ? 'Super Sugar Crush!' : `Sugar Crush! +${moveBonus}`
+          );
+          await sleep(520);
           if (runTokenRef.current !== token) return;
+        } else {
+          triggerCallout('Sugar Crush!');
         }
 
         const starsEarned = computeStars(finalScore, level.starThresholds);
@@ -285,7 +320,6 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
         setVictoryMeta({ starsEarned, moveBonus, coinsEarned, isNewBest });
         setPhase('VICTORY');
         setIsBusy(false);
-        sound.victory();
         return;
       }
 
@@ -363,6 +397,19 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
         const allFlights = [...initialSpecialClear.fishFlights, ...expanded.fishFlights];
 
         sound.candySpecial();
+        if (
+          initialSpecialClear.label === 'MEGA SUGAR CRUSH!' ||
+          expanded.clearedKeys.size >= 28
+        ) {
+          playSugarCrush(true);
+        } else if (
+          initialSpecialClear.label === 'Fish Swarm!' ||
+          initialSpecialClear.label === 'Mega Cross!' ||
+          initialSpecialClear.label === 'Super Bomb!' ||
+          expanded.clearedKeys.size >= 18
+        ) {
+          playSugarCrush(false);
+        }
         if (allFlights.length > 0) setFishFlights(allFlights);
         if (allBeams.length > 0) setBeams(allBeams);
         setClearingKeys(expanded.clearedKeys);
@@ -474,6 +521,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
         if (comboStep >= 2) {
           const idx = Math.min(COMBO_CALLOUTS.length - 1, comboStep);
           triggerCallout(COMBO_CALLOUTS[idx]);
+          playComboVoice(comboStep);
         } else if (spawns.some((s) => s.special === 'color-bomb')) {
           triggerCallout('Color Bomb!');
         } else if (spawns.some((s) => s.special === 'wrapped')) {
@@ -638,7 +686,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
       await sleep(155);
       if (runTokenRef.current !== token) return;
 
-      // Check for direct special combo swap first
+      // Check for direct special+special combo swap (or Color Bomb + any) first
       const specialSwap = evaluateSpecialSwap(
         swapped,
         a,
@@ -667,6 +715,46 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
           token
         );
         return;
+      }
+
+      // If the user moved a single special candy (tileA moved to b, or tileB moved to a):
+      // - A moved Fish always clears its beside candies + flies to the top target.
+      // - A moved Striped/Wrapped activates immediately if it didn't already form a normal match.
+      const movedSpecialPos =
+        tileA.special !== 'none' ? b : tileB.special !== 'none' ? a : null;
+      if (movedSpecialPos) {
+        const movedSpecialTile = swapped[movedSpecialPos.row]?.[movedSpecialPos.col];
+        const createsMatch = findMatchGroups(swapped, [a, b]).length > 0;
+        if (movedSpecialTile && (movedSpecialTile.special === 'fish' || !createsMatch)) {
+          const blast = evaluateSingleSpecialActivation(
+            swapped,
+            movedSpecialPos,
+            { level, frosting: frostingRef.current, collected: collectedRef.current },
+            blockedSet,
+            beamIdRef.current,
+            fishIdRef.current
+          );
+          if (blast) {
+            beamIdRef.current += blast.beams.length + 1;
+            fishIdRef.current += blast.fishFlights.length + 1;
+            await runCascadeLoop(
+              swapped,
+              [a, b],
+              {
+                clearedKeys: blast.clearedKeys,
+                beams: blast.beams,
+                fishFlights: blast.fishFlights,
+                alreadyTriggeredKeys: new Set([posKey(movedSpecialPos.row, movedSpecialPos.col)]),
+                label: blast.label,
+                bonusPoints: blast.bonusPoints,
+                focusPos: movedSpecialPos,
+              },
+              nextMoves,
+              token
+            );
+            return;
+          }
+        }
       }
 
       await runCascadeLoop(swapped, [a, b], null, nextMoves, token);
@@ -1271,7 +1359,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
           <div className="rounded-2xl bg-white/90 border-2 border-[#231F20]/20 px-4 py-3 text-[12px] font-bold text-[#4B5563] space-y-1.5">
             <p className="font-display font-bold text-[13px] text-[#2B2524]">Special Candies</p>
             <p>
-              <strong className="text-[#0284C7]">2×2 Square:</strong> Candy Fish (swims to what you need most!)
+              <strong className="text-[#0284C7]">2×2 Square:</strong> Candy Fish (clears beside candies + swims to what you need most!)
             </p>
             <p>
               <strong className="text-[#BE123C]">Match 4:</strong> Striped Candy (clears a full line)
@@ -1283,7 +1371,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
               <strong className="text-[#7E22CE]">Match 5:</strong> Color Bomb (clears an entire color)
             </p>
             <p className="text-[#0F766E]">
-              Tap any Special Candy to activate it, or swipe two specials together!
+              Tap OR move any Special Candy to activate it, or swap two specials for a Mega Combo!
             </p>
           </div>
         </aside>

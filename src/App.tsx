@@ -285,13 +285,15 @@ export default function App() {
       ? 'cake'
       : level.theme;
 
+  const isCandyOstActive = gameState === 'CANDY_POP' && !previewTrackId;
+
   useEffect(() => {
     sound.enabled = progress.soundEnabled;
   }, [progress.soundEnabled]);
 
   useEffect(() => {
-    music.setEnabled(musicEnabled);
-  }, [musicEnabled]);
+    music.setEnabled(musicEnabled && !isCandyOstActive);
+  }, [isCandyOstActive, musicEnabled]);
 
   useEffect(() => {
     music.setVolume(musicVolume);
@@ -1227,6 +1229,8 @@ export default function App() {
             return true;
           }}
           musicEnabled={musicEnabled}
+          musicVolume={musicVolume}
+          isSynthPreviewing={Boolean(previewTrackId)}
           onToggleMusic={() => {
             sound.tap();
             setProgress((prev) => ({ ...prev, musicEnabled: !(prev.musicEnabled ?? true) }));
