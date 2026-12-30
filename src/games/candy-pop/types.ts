@@ -2,6 +2,18 @@ export type CandyColor = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purpl
 
 export type CandySpecial = 'none' | 'striped-h' | 'striped-v' | 'wrapped' | 'fish' | 'color-bomb';
 
+export type CandyDifficulty = 'normal' | 'hard';
+
+export type CandyStageTheme = 'meadow' | 'swirl' | 'twilight' | 'gala' | 'hard-plum';
+
+export type CandyBoardShape =
+  | 'full'
+  | 'corners'
+  | 'hourglass'
+  | 'stepped'
+  | 'diamond'
+  | 'ice-fortress';
+
 export interface CandyTile {
   id: number;
   color: CandyColor;
@@ -26,6 +38,11 @@ export interface CandyLevelConfig {
   id: number;
   title: string;
   subtitle: string;
+  stageNumber: number;
+  stageName: string;
+  stageTheme: CandyStageTheme;
+  difficulty: CandyDifficulty;
+  boardShape: CandyBoardShape;
   rows: number;
   cols: number;
   colors: CandyColor[];
@@ -35,8 +52,10 @@ export interface CandyLevelConfig {
   rewardCoins: number;
   /** Blocked hole coordinates ("row,col") that hold no candy */
   blocked: string[];
-  /** Frosting layer map ("row,col" -> 1 or 2 layers) */
+  /** Frosting / Ice layer map ("row,col" -> 1 or 2 layers) */
   frosting: Record<string, number>;
+  /** Licorice cage lock coordinates ("row,col") that lock candies until matched or blasted */
+  locks: string[];
 }
 
 export interface CandyLevelRecord {

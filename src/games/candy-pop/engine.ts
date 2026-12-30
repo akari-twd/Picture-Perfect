@@ -382,10 +382,14 @@ export function isValidSwap(
   board: CandyBoard,
   a: GridPos,
   b: GridPos,
-  blockedSet: Set<string>
+  blockedSet: Set<string>,
+  lockedSet: Set<string> = new Set()
 ): boolean {
   if (!isAdjacent(a, b)) return false;
-  if (blockedSet.has(posKey(a.row, a.col)) || blockedSet.has(posKey(b.row, b.col))) return false;
+  const keyA = posKey(a.row, a.col);
+  const keyB = posKey(b.row, b.col);
+  if (blockedSet.has(keyA) || blockedSet.has(keyB)) return false;
+  if (lockedSet.has(keyA) || lockedSet.has(keyB)) return false;
   const tileA = board[a.row]?.[a.col];
   const tileB = board[b.row]?.[b.col];
   if (!tileA || !tileB) return false;
@@ -407,7 +411,8 @@ export function isValidSwap(
  */
 export function findAnyValidMove(
   board: CandyBoard,
-  blockedSet: Set<string>
+  blockedSet: Set<string>,
+  lockedSet: Set<string> = new Set()
 ): [GridPos, GridPos] | null {
   const rows = board.length;
   const cols = board[0]?.length ?? 0;
@@ -416,13 +421,16 @@ export function findAnyValidMove(
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const a = { row: r, col: c };
+      const keyA = posKey(a.row, a.col);
+      if (blockedSet.has(keyA) || lockedSet.has(keyA)) continue;
       const neighbors = [
         { row: r, col: c + 1 },
         { row: r + 1, col: c },
       ];
       for (const b of neighbors) {
         if (b.row >= rows || b.col >= cols) continue;
-        if (blockedSet.has(posKey(a.row, a.col)) || blockedSet.has(posKey(b.row, b.col))) continue;
+        const keyB = posKey(b.row, b.col);
+        if (blockedSet.has(keyB) || lockedSet.has(keyB)) continue;
         const ta = board[a.row][a.col];
         const tb = board[b.row][b.col];
         if (!ta || !tb) continue;
@@ -441,13 +449,16 @@ export function findAnyValidMove(
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const a = { row: r, col: c };
+      const keyA = posKey(a.row, a.col);
+      if (blockedSet.has(keyA) || lockedSet.has(keyA)) continue;
       const neighbors = [
         { row: r, col: c + 1 },
         { row: r + 1, col: c },
       ];
       for (const b of neighbors) {
         if (b.row >= rows || b.col >= cols) continue;
-        if (blockedSet.has(posKey(a.row, a.col)) || blockedSet.has(posKey(b.row, b.col))) continue;
+        const keyB = posKey(b.row, b.col);
+        if (blockedSet.has(keyB) || lockedSet.has(keyB)) continue;
         const ta = board[a.row][a.col];
         const tb = board[b.row][b.col];
         if (!ta || !tb) continue;
@@ -465,10 +476,10 @@ export function findAnyValidMove(
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const a = { row: r, col: c };
-      if (c + 1 < cols && isValidSwap(board, a, { row: r, col: c + 1 }, blockedSet)) {
+      if (c + 1 < cols && isValidSwap(board, a, { row: r, col: c + 1 }, blockedSet, lockedSet)) {
         return [a, { row: r, col: c + 1 }];
       }
-      if (r + 1 < rows && isValidSwap(board, a, { row: r + 1, col: c }, blockedSet)) {
+      if (r + 1 < rows && isValidSwap(board, a, { row: r + 1, col: c }, blockedSet, lockedSet)) {
         return [a, { row: r + 1, col: c }];
       }
     }
@@ -550,7 +561,11 @@ export function generateInitialBoard(level: CandyLevelConfig): CandyBoard {
 /**
  * Shuffles existing tiles in place so there are zero immediate matches and at least one valid move.
  */
-export function shuffleBoard(board: CandyBoard, level: CandyLevelConfig): CandyBoard {
+export function shuffleBoard(
+  board: CandyBoard,
+  level: CandyLevelConfig,
+  lockedSet: Set<string> = new Set()
+): CandyBoard {
   const blockedSet = new Set(level.blocked);
   const { rows, cols } = level;
 
@@ -561,8 +576,9 @@ export function shuffleBoard(board: CandyBoard, level: CandyLevelConfig): CandyB
 
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
+        const key = posKey(r, c);
         const tile = next[r][c];
-        if (tile && !blockedSet.has(posKey(r, c))) {
+        if (tile && !blockedSet.has(key) && !lockedSet.has(key)) {
           movablePositions.push({ row: r, col: c });
           movableTiles.push(tile);
         }
@@ -580,7 +596,7 @@ export function shuffleBoard(board: CandyBoard, level: CandyLevelConfig): CandyB
       next[p.row][p.col] = { ...movableTiles[idx], dropRows: 0, justCreated: false };
     });
 
-    if (findMatchGroups(next).length === 0 && findAnyValidMove(next, blockedSet)) {
+    if (findMatchGroups(next).length === 0 && findAnyValidMove(next, blockedSet, lockedSet)) {
       return next;
     }
   }
@@ -588,13 +604,23 @@ export function shuffleBoard(board: CandyBoard, level: CandyLevelConfig): CandyB
   const fresh = generateInitialBoard(level);
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
+      const key = posKey(r, c);
       const existing = board[r][c];
-      if (existing && existing.special !== 'none' && !blockedSet.has(posKey(r, c))) {
+      if (existing && (existing.special !== 'none' || lockedSet.has(key)) && !blockedSet.has(key)) {
         fresh[r][c] = { ...existing, dropRows: 0 };
       }
     }
   }
   return fresh;
+}
+
+export interface CandyTransform {
+  row: number;
+  col: number;
+  fromRow: number;
+  fromCol: number;
+  color: CandyColor;
+  special: CandySpecial;
 }
 
 export interface SpecialBlastResult {
@@ -603,6 +629,7 @@ export interface SpecialBlastResult {
   fishFlights: FishFlight[];
   label: string;
   bonusPoints: number;
+  transforms?: CandyTransform[];
 }
 
 /**
@@ -684,7 +711,8 @@ export function evaluateSingleSpecialActivation(
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const t = board[r][c];
-        if (t && t.color === targetColor) addCell(r, c);
+        // Leave other special candies untouched unless caught in a separate blast/chain
+        if (t && t.color === targetColor && t.special === 'none') addCell(r, c);
       }
     }
     return { clearedKeys: cleared, beams, fishFlights, label: 'Color Bomb!', bonusPoints: 450 };
@@ -742,50 +770,144 @@ export function evaluateSpecialSwap(
     return { clearedKeys: cleared, beams, fishFlights, label: 'MEGA SUGAR CRUSH!', bonusPoints: 1200 };
   }
 
-  // 2. Color Bomb + Fish => Swarm of 5 Candy Fish seeking top 5 priority targets!
+  // 2. Color Bomb + Fish => Transform regular candies of that color (+ the swapped Fish) into Candy Fish!
+  // Pre-existing special candies are left untouched unless hit by a fish target.
   if ((isBombA && isFishB) || (isFishA && isBombB)) {
-    addCell(a.row, a.col);
-    addCell(b.row, b.col);
-    const fishColor = isFishA ? tileA.color : tileB.color;
-    const targets = pickBestFishTargets(board, ctx, blockedSet, cleared, 5);
-    for (const t of targets) {
-      addCell(t.row, t.col);
-      fishFlights.push({
-        id: fishId++,
-        fromRow: b.row,
-        fromCol: b.col,
-        toRow: t.row,
-        toCol: t.col,
-        color: fishColor,
-        payload: 'none',
-      });
-    }
-    return { clearedKeys: cleared, beams, fishFlights, label: 'Fish Swarm!', bonusPoints: 800 };
-  }
+    const bombPos = isBombA ? a : b;
+    const fishPos = isFishA ? a : b;
+    const fishTile = isFishA ? tileA : tileB;
+    const targetColor = fishTile.color;
+    const transforms: CandyTransform[] = [];
+    const origins: GridPos[] = [];
 
-  // 3. Color Bomb + Any Candy (including Striped/Wrapped!)
-  if (isBombA || isBombB) {
-    const other = isBombA ? tileB : tileA;
-    const targetColor = other.color;
     addCell(a.row, a.col);
     addCell(b.row, b.col);
 
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
+        const k = posKey(r, c);
+        if (blockedSet.has(k)) continue;
         const t = board[r][c];
         if (!t || t.color !== targetColor) continue;
+        const isSourceFish = r === fishPos.row && c === fishPos.col;
+        // Do NOT overwrite or detonate pre-existing special candies unless hit by a fish target
+        if (!isSourceFish && t.special !== 'none') continue;
+        addCell(r, c);
+        transforms.push({
+          row: r,
+          col: c,
+          fromRow: bombPos.row,
+          fromCol: bombPos.col,
+          color: targetColor,
+          special: 'fish',
+        });
+        origins.push({ row: r, col: c });
+      }
+    }
+
+    // Ensure at least 3 fish launch even if very few candies of that color are on the board
+    const fishCount = Math.max(origins.length, 3);
+    const targets = pickBestFishTargets(board, ctx, blockedSet, cleared, fishCount);
+    // If fewer remaining non-cleared tiles than fish, fall back to random occupied non-blocked cells
+    const extraPool: GridPos[] = [];
+    if (targets.length < fishCount) {
+      const usedKeys = new Set(targets.map((t) => posKey(t.row, t.col)));
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const k = posKey(r, c);
+          if (!blockedSet.has(k) && board[r][c] && !usedKeys.has(k) && k !== posKey(bombPos.row, bombPos.col)) {
+            extraPool.push({ row: r, col: c });
+          }
+        }
+      }
+      // Shuffle extraPool slightly
+      for (let i = extraPool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [extraPool[i], extraPool[j]] = [extraPool[j], extraPool[i]];
+      }
+    }
+
+    const combinedTargets = [...targets, ...extraPool];
+    for (let i = 0; i < fishCount; i++) {
+      const origin = origins[i % origins.length] ?? bombPos;
+      const target = combinedTargets[i % Math.max(1, combinedTargets.length)];
+      if (!target) continue;
+      addCell(target.row, target.col);
+      fishFlights.push({
+        id: fishId++,
+        fromRow: origin.row,
+        fromCol: origin.col,
+        toRow: target.row,
+        toCol: target.col,
+        color: targetColor,
+        payload: 'none',
+      });
+    }
+
+    return {
+      clearedKeys: cleared,
+      beams,
+      fishFlights,
+      label: 'Fish Swarm!',
+      bonusPoints: 800 + origins.length * 40,
+      transforms,
+    };
+  }
+
+  // 3. Color Bomb + Any Candy (including Striped / Wrapped transformation!)
+  if (isBombA || isBombB) {
+    const bombPos = isBombA ? a : b;
+    const otherPos = isBombA ? b : a;
+    const other = isBombA ? tileB : tileA;
+    const targetColor = other.color;
+    const isStripeCombo = other.special === 'striped-h' || other.special === 'striped-v';
+    const isWrapCombo = other.special === 'wrapped';
+    const transforms: CandyTransform[] = [];
+
+    addCell(a.row, a.col);
+    addCell(b.row, b.col);
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const k = posKey(r, c);
+        if (blockedSet.has(k)) continue;
+        const t = board[r][c];
+        if (!t || t.color !== targetColor) continue;
+        const isSourceTile = r === otherPos.row && c === otherPos.col;
+        // Do NOT overwrite or explode other pre-existing special candies unless hit by a beam/blast!
+        if (!isSourceTile && t.special !== 'none') continue;
         addCell(r, c);
 
-        if (other.special === 'striped-h' || other.special === 'striped-v') {
-          const horiz = (r + c) % 2 === 0;
-          if (horiz) {
+        if (isStripeCombo) {
+          const assignedSpecial: CandySpecial = isSourceTile
+            ? other.special
+            : (r + c) % 2 === 0
+            ? 'striped-h'
+            : 'striped-v';
+          transforms.push({
+            row: r,
+            col: c,
+            fromRow: bombPos.row,
+            fromCol: bombPos.col,
+            color: targetColor,
+            special: assignedSpecial,
+          });
+          if (assignedSpecial === 'striped-h') {
             beams.push({ id: beamId++, orientation: 'h', index: r, color: targetColor });
             for (let cc = 0; cc < cols; cc++) addCell(r, cc);
           } else {
             beams.push({ id: beamId++, orientation: 'v', index: c, color: targetColor });
             for (let rr = 0; rr < rows; rr++) addCell(rr, c);
           }
-        } else if (other.special === 'wrapped') {
+        } else if (isWrapCombo) {
+          transforms.push({
+            row: r,
+            col: c,
+            fromRow: bombPos.row,
+            fromCol: bombPos.col,
+            color: targetColor,
+            special: 'wrapped',
+          });
           for (let dr = -1; dr <= 1; dr++) {
             for (let dc = -1; dc <= 1; dc++) addCell(r + dr, c + dc);
           }
@@ -796,8 +918,8 @@ export function evaluateSpecialSwap(
     const label =
       other.special === 'none'
         ? 'Color Bomb!'
-        : other.special === 'wrapped'
-        ? 'Color Bomb Blast!'
+        : isWrapCombo
+        ? 'Wrapped Rainbow!'
         : 'Striped Rainbow!';
     return {
       clearedKeys: cleared,
@@ -805,6 +927,7 @@ export function evaluateSpecialSwap(
       fishFlights,
       label,
       bonusPoints: other.special === 'none' ? 500 : 900,
+      transforms: transforms.length > 0 ? transforms : undefined,
     };
   }
 

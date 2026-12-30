@@ -27,6 +27,7 @@ import {
   CANDY_COLOR_HEX,
   CANDY_COLOR_NAMES,
   CANDY_LEVELS,
+  CANDY_STAGES,
   TOTAL_CANDY_LEVELS,
   getCandyLevelById,
   getHighestUnlockedCandyLevel,
@@ -34,6 +35,7 @@ import {
 } from './levels';
 import {
   CandyBoard,
+  CandyTransform,
   applyGravityAndRefill,
   cloneBoard,
   createCandyTile,
@@ -48,7 +50,7 @@ import {
   posKey,
   shuffleBoard,
 } from './engine';
-import { CandySprite, FrostingTileIcon, LollipopHammerIcon } from './CandyArt';
+import { CandySprite, FrostingTileIcon, LicoriceCageOverlay, LollipopHammerIcon } from './CandyArt';
 import { CoinIcon } from '../../components/GameIcons';
 import { StarIcon } from '../../components/Modals';
 import { sound } from '../../utils/sound';
@@ -112,9 +114,12 @@ interface CandyCellProps {
   dropRows: number;
   justCreated: boolean;
   frostLayers: number;
+  isLocked: boolean;
+  isHardLevel: boolean;
   isSelected: boolean;
   isWrong: boolean;
   isClearing: boolean;
+  isTransforming: boolean;
   isHinted: boolean;
   hammerArmed: boolean;
   onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => void;
@@ -133,9 +138,12 @@ const CandyCell: React.FC<CandyCellProps> = React.memo(
     dropRows,
     justCreated,
     frostLayers,
+    isLocked,
+    isHardLevel,
     isSelected,
     isWrong,
     isClearing,
+    isTransforming,
     isHinted,
     hammerArmed,
     onPointerDown,
@@ -146,15 +154,21 @@ const CandyCell: React.FC<CandyCellProps> = React.memo(
     const isCheckerAlt = (row + col) % 2 === 0;
     const cellBg =
       frostLayers === 2
-        ? 'bg-[#7DD3FC] border-[#0284C7] shadow-[inset_0_2px_0_rgba(255,255,255,0.85)]'
+        ? 'bg-[#7DD3FC] border-[#0369A1] shadow-[inset_0_2px_0_rgba(255,255,255,0.85)]'
         : frostLayers === 1
-        ? 'bg-[#E0F2FE] border-[#38BDF8] shadow-[inset_0_2px_0_rgba(255,255,255,0.9)]'
+        ? 'bg-[#CFEFFF] border-[#38BDF8] shadow-[inset_0_2px_0_rgba(255,255,255,0.9)]'
+        : isHardLevel
+        ? isCheckerAlt
+          ? 'bg-[#465375] border-[#2C3754]'
+          : 'bg-[#3C4868] border-[#28324D]'
         : isCheckerAlt
-        ? 'bg-[#FFF9FC] border-[#F6D5E3]'
-        : 'bg-[#FFF0F6] border-[#F3C8DB]';
+        ? 'bg-[#FFF9FC]/92 border-[#F4CFE0]'
+        : 'bg-[#FEEBF4]/92 border-[#F0C1D6]';
 
     const animClass = isClearing
       ? 'animate-candy-pop'
+      : isTransforming
+      ? 'animate-candy-transform'
       : justCreated
       ? 'animate-pop-in'
       : dropRows > 0
@@ -179,16 +193,16 @@ const CandyCell: React.FC<CandyCellProps> = React.memo(
         onClick={onClick}
         aria-label={
           color
-            ? `${CANDY_COLOR_NAMES[color]}${special !== 'none' ? ` (${special})` : ''} row ${
-                row + 1
-              } column ${col + 1}`
+            ? `${CANDY_COLOR_NAMES[color]}${special !== 'none' ? ` (${special})` : ''}${
+                isLocked ? ' locked' : ''
+              } row ${row + 1} column ${col + 1}`
             : `Empty square row ${row + 1} column ${col + 1}`
         }
         className={`relative rounded-xl sm:rounded-2xl border-2 flex items-center justify-center p-0.5 sm:p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48] ${cellBg} ${
           isSelected ? 'ring-3 ring-[#FACC15] border-[#231F20] scale-[1.06] z-10' : ''
-        } ${isWrong ? 'animate-shake-wrong' : ''} ${
-          hammerArmed ? 'hover:ring-2 hover:ring-[#E11D48] cursor-crosshair' : ''
-        }`}
+        } ${isTransforming ? 'ring-3 ring-[#FEF08A] z-10' : ''} ${
+          isWrong ? 'animate-shake-wrong' : ''
+        } ${hammerArmed ? 'hover:ring-2 hover:ring-[#E11D48] cursor-crosshair' : ''}`}
       >
         {frostLayers === 2 && (
           <span
@@ -206,6 +220,8 @@ const CandyCell: React.FC<CandyCellProps> = React.memo(
             <CandySprite color={color} special={special} className="w-full h-full" />
           </div>
         )}
+
+        {isLocked && <LicoriceCageOverlay />}
       </button>
     );
   }
@@ -237,9 +253,11 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
     [activeLevelId]
   );
   const blockedSet = useMemo(() => new Set(level.blocked), [level.blocked]);
+  const isHardLevel = level.difficulty === 'hard';
 
   const [board, setBoard] = useState<CandyBoard>(() => generateInitialBoard(level));
   const [frosting, setFrosting] = useState<Record<string, number>>(() => ({ ...level.frosting }));
+  const [locks, setLocks] = useState<Set<string>>(() => new Set(level.locks));
   const [movesLeft, setMovesLeft] = useState<number>(level.moves);
   const [score, setScore] = useState<number>(0);
   const [collected, setCollected] = useState<Partial<Record<CandyColor, number>>>({});
@@ -249,6 +267,8 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
   const [selectedPos, setSelectedPos] = useState<GridPos | null>(null);
   const [wrongPair, setWrongPair] = useState<Set<string>>(new Set());
   const [clearingKeys, setClearingKeys] = useState<Set<string>>(new Set());
+  const [transformingKeys, setTransformingKeys] = useState<Set<string>>(new Set());
+  const [zapLines, setZapLines] = useState<CandyTransform[]>([]);
   const [hintPair, setHintPair] = useState<Set<string>>(new Set());
   const [beams, setBeams] = useState<LineBeam[]>([]);
   const [fishFlights, setFishFlights] = useState<FishFlight[]>([]);
@@ -277,11 +297,13 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
   const scoreRef = useRef<number>(0);
   const collectedRef = useRef<Partial<Record<CandyColor, number>>>({});
   const frostingRef = useRef<Record<string, number>>({ ...level.frosting });
+  const locksRef = useRef<Set<string>>(new Set(level.locks));
   const movesRef = useRef<number>(level.moves);
 
   scoreRef.current = score;
   collectedRef.current = collected;
   frostingRef.current = frosting;
+  locksRef.current = locks;
   movesRef.current = movesLeft;
 
   // Cache board pixel size via ResizeObserver so Fish flight animations never force layout reflow
@@ -322,10 +344,13 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
     const cfg = getCandyLevelById(levelId);
     const freshBoard = generateInitialBoard(cfg);
     const freshFrosting = { ...cfg.frosting };
+    const freshLocks = new Set(cfg.locks);
     setActiveLevelId(cfg.id);
     setBoard(freshBoard);
     setFrosting(freshFrosting);
     frostingRef.current = freshFrosting;
+    setLocks(freshLocks);
+    locksRef.current = freshLocks;
     setMovesLeft(cfg.moves);
     movesRef.current = cfg.moves;
     setScore(0);
@@ -337,6 +362,8 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
     setSelectedPos(null);
     setWrongPair(new Set());
     setClearingKeys(new Set());
+    setTransformingKeys(new Set());
+    setZapLines([]);
     setHintPair(new Set());
     setBeams([]);
     setFishFlights([]);
@@ -370,7 +397,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
     }
 
     const timer = window.setTimeout(() => {
-      const move = findAnyValidMove(board, blockedSet);
+      const move = findAnyValidMove(board, blockedSet, locksRef.current);
       if (move) {
         setHintPair(new Set([posKey(move[0].row, move[0].col), posKey(move[1].row, move[1].col)]));
       }
@@ -460,12 +487,12 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
       }
 
       // Check for deadlock and auto-shuffle cleanly
-      if (!findAnyValidMove(currentBoard, blockedSet)) {
+      if (!findAnyValidMove(currentBoard, blockedSet, locksRef.current)) {
         triggerCallout('No Moves — Shuffled!');
         sound.candyShuffle();
         await sleep(360);
         if (runTokenRef.current !== token) return;
-        const reshuffled = shuffleBoard(currentBoard, level);
+        const reshuffled = shuffleBoard(currentBoard, level, locksRef.current);
         setBoard(reshuffled);
       }
 
@@ -503,6 +530,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
     ) => {
       let currBoard = cloneBoard(startingBoard);
       let currFrosting = { ...frostingRef.current };
+      let currLocks = new Set<string>(locksRef.current);
       let currCollected: Partial<Record<CandyColor, number>> = { ...collectedRef.current };
       let currScore = scoreRef.current;
       let comboStep = 0;
@@ -545,10 +573,18 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
         triggerCallout(initialSpecialClear.label);
 
         let clearedCount = 0;
+        const unlockedThisStep = new Set<string>();
         for (const key of expanded.clearedKeys) {
           const [rStr, cStr] = key.split(',');
           const r = Number(rStr);
           const c = Number(cStr);
+          if (currLocks.has(key)) {
+            // Matching or blasting breaks the licorice cage first, freeing the candy inside!
+            currLocks.delete(key);
+            unlockedThisStep.add(key);
+            clearedCount += 1;
+            continue;
+          }
           const tile = currBoard[r]?.[c];
           if (tile) {
             clearedCount += 1;
@@ -570,6 +606,8 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
         collectedRef.current = { ...currCollected };
         setFrosting({ ...currFrosting });
         frostingRef.current = { ...currFrosting };
+        setLocks(new Set(currLocks));
+        locksRef.current = new Set(currLocks);
         addFloatingScore(
           initialSpecialClear.focusPos.row,
           initialSpecialClear.focusPos.col,
@@ -577,10 +615,21 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
           '#D97706'
         );
 
-        await sleep(allFlights.length > 0 ? 430 : 260);
+        const fishMaxDelay =
+          allFlights.length > 1 ? Math.min(allFlights.length - 1, 10) * 55 : 0;
+        const beamMaxDelay =
+          allBeams.length > 1 ? Math.min(allBeams.length - 1, 10) * 45 : 0;
+        await sleep(
+          allFlights.length > 0
+            ? 560 + fishMaxDelay
+            : allBeams.length > 0
+            ? 380 + beamMaxDelay
+            : 300
+        );
         if (runTokenRef.current !== token) return;
 
         for (const key of expanded.clearedKeys) {
+          if (unlockedThisStep.has(key)) continue;
           const [rStr, cStr] = key.split(',');
           currBoard[Number(rStr)][Number(cStr)] = null;
         }
@@ -590,7 +639,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
 
         currBoard = applyGravityAndRefill(currBoard, level);
         setBoard(currBoard);
-        await sleep(230);
+        await sleep(270);
         if (runTokenRef.current !== token) return;
         pendingPreferred = [];
       }
@@ -664,10 +713,19 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
         let clearedCount = 0;
         let sumRow = 0;
         let sumCol = 0;
+        const unlockedThisWave = new Set<string>();
         for (const key of expanded.clearedKeys) {
           const [rStr, cStr] = key.split(',');
           const r = Number(rStr);
           const c = Number(cStr);
+          if (currLocks.has(key)) {
+            currLocks.delete(key);
+            unlockedThisWave.add(key);
+            clearedCount += 1;
+            sumRow += r;
+            sumCol += c;
+            continue;
+          }
           const tile = currBoard[r]?.[c];
           if (tile) {
             clearedCount += 1;
@@ -691,6 +749,8 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
         collectedRef.current = { ...currCollected };
         setFrosting({ ...currFrosting });
         frostingRef.current = { ...currFrosting };
+        setLocks(new Set(currLocks));
+        locksRef.current = new Set(currLocks);
 
         if (clearedCount > 0) {
           const centerR = Math.round(sumRow / clearedCount);
@@ -699,11 +759,22 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
           addFloatingScore(centerR, centerC, `+${gained}`, accent);
         }
 
-        await sleep(expanded.fishFlights.length > 0 ? 420 : 230);
+        const chainFishDelay =
+          expanded.fishFlights.length > 1 ? Math.min(expanded.fishFlights.length - 1, 8) * 55 : 0;
+        const chainBeamDelay =
+          expanded.beams.length > 1 ? Math.min(expanded.beams.length - 1, 8) * 45 : 0;
+        await sleep(
+          expanded.fishFlights.length > 0
+            ? 560 + chainFishDelay
+            : expanded.beams.length > 0
+            ? 360 + chainBeamDelay
+            : 260
+        );
         if (runTokenRef.current !== token) return;
 
-        // Clear matched cells, then place newly earned special candies
+        // Clear matched cells (keeping freshly unlocked tiles intact), then place newly earned special candies
         for (const key of expanded.clearedKeys) {
+          if (unlockedThisWave.has(key)) continue;
           const [rStr, cStr] = key.split(',');
           currBoard[Number(rStr)][Number(cStr)] = null;
         }
@@ -718,7 +789,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
         currBoard = applyGravityAndRefill(currBoard, level);
         setBoard(currBoard);
 
-        await sleep(225);
+        await sleep(270);
         if (runTokenRef.current !== token) return;
       }
 
@@ -732,7 +803,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
     async (pos: GridPos) => {
       if (isBusy || phase !== 'PLAYING') return;
       const key = posKey(pos.row, pos.col);
-      if (blockedSet.has(key)) return;
+      if (blockedSet.has(key) || locksRef.current.has(key)) return;
       const tile = board[pos.row]?.[pos.col];
       if (!tile || tile.special === 'none') return;
 
@@ -790,7 +861,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
       setSelectedPos(null);
       setHintPair(new Set());
 
-      if (!isValidSwap(board, a, b, blockedSet)) {
+      if (!isValidSwap(board, a, b, blockedSet, locksRef.current)) {
         sound.wrong();
         const pair = new Set([posKey(a.row, a.col), posKey(b.row, b.col)]);
         setWrongPair(pair);
@@ -812,7 +883,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
       swapped[b.row][b.col] = { ...tileA, dropRows: 0, justCreated: false };
       setBoard(swapped);
 
-      await sleep(155);
+      await sleep(175);
       if (runTokenRef.current !== token) return;
 
       // Check for direct special+special combo swap (or Color Bomb + any) first
@@ -826,16 +897,72 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
         fishIdRef.current
       );
       if (specialSwap) {
+        let boardForBlast = swapped;
+        const alreadyTriggered = new Set<string>([posKey(a.row, a.col), posKey(b.row, b.col)]);
+
+        // Crisp Candy Crush electric ray wave: ripple outward from the Color Bomb,
+        // lighting up regular candies of that color into the special candy, pause briefly, then blast!
+        if (specialSwap.transforms && specialSwap.transforms.length > 0) {
+          boardForBlast = cloneBoard(swapped);
+          const ordered = [...specialSwap.transforms].sort(
+            (t1, t2) =>
+              Math.hypot(t1.row - t1.fromRow, t1.col - t1.fromCol) -
+              Math.hypot(t2.row - t2.fromRow, t2.col - t2.fromCol)
+          );
+          const perCandyDelay = Math.max(55, Math.min(95, Math.round(740 / ordered.length)));
+          const txKeys = new Set<string>();
+          const activeZaps: CandyTransform[] = [];
+
+          triggerCallout(specialSwap.label);
+          sound.candySpecial();
+
+          for (let i = 0; i < ordered.length; i++) {
+            const tr = ordered[i];
+            const existing = boardForBlast[tr.row]?.[tr.col];
+            if (!existing) continue;
+
+            boardForBlast = cloneBoard(boardForBlast);
+            boardForBlast[tr.row][tr.col] = {
+              ...existing,
+              color: tr.color,
+              special: tr.special,
+              dropRows: 0,
+              justCreated: false,
+            };
+            const k = posKey(tr.row, tr.col);
+            txKeys.add(k);
+            alreadyTriggered.add(k);
+            activeZaps.push(tr);
+
+            setBoard(boardForBlast);
+            setTransformingKeys(new Set(txKeys));
+            setZapLines([...activeZaps]);
+
+            if (i % 2 === 0) {
+              sound.candyPop(Math.min(i + 1, 6));
+            }
+            await sleep(perCandyDelay);
+            if (runTokenRef.current !== token) return;
+          }
+
+          // Brief electric hold so you clearly see all transformed specials before firing
+          await sleep(300);
+          if (runTokenRef.current !== token) return;
+
+          setZapLines([]);
+          setTransformingKeys(new Set());
+        }
+
         beamIdRef.current += specialSwap.beams.length + 1;
         fishIdRef.current += specialSwap.fishFlights.length + 1;
         await runCascadeLoop(
-          swapped,
+          boardForBlast,
           [a, b],
           {
             clearedKeys: specialSwap.clearedKeys,
             beams: specialSwap.beams,
             fishFlights: specialSwap.fishFlights,
-            alreadyTriggeredKeys: new Set([posKey(a.row, a.col), posKey(b.row, b.col)]),
+            alreadyTriggeredKeys: alreadyTriggered,
             label: specialSwap.label,
             bonusPoints: specialSwap.bonusPoints,
             focusPos: b,
@@ -941,7 +1068,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
     setSelectedPos(null);
     setHintPair(new Set());
     onUpdateCandyProgress((prev) => ({ ...prev, shuffles: Math.max(0, prev.shuffles - 1) }));
-    setBoard((prev) => shuffleBoard(prev, level));
+    setBoard((prev) => shuffleBoard(prev, level, locksRef.current));
     triggerCallout('Board Shuffled!');
   };
 
@@ -1070,9 +1197,17 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
       }
       if (isBusy || phase !== 'PLAYING' || hammerArmed) return;
       const tile = board[r]?.[c];
-      if (blockedSet.has(posKey(r, c)) || !tile) return;
+      const clickKey = posKey(r, c);
+      if (blockedSet.has(clickKey) || !tile) return;
 
       dragOriginRef.current = null;
+
+      if (locksRef.current.has(clickKey)) {
+        sound.wrong();
+        setWrongPair(new Set([clickKey]));
+        window.setTimeout(() => setWrongPair(new Set()), 300);
+        return;
+      }
 
       if (!selectedPos) {
         if (tile.special !== 'none') {
@@ -1307,10 +1442,27 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
     </div>
   );
 
+  const stageWallpaperClass =
+    level.stageTheme === 'hard-plum'
+      ? 'candy-stage-hard'
+      : level.stageTheme === 'swirl'
+      ? 'candy-stage-swirl'
+      : level.stageTheme === 'twilight'
+      ? 'candy-stage-twilight'
+      : level.stageTheme === 'gala'
+      ? 'candy-stage-gala'
+      : 'candy-stage-meadow';
+
   return (
-    <div className="min-h-[100dvh] candy-wallpaper flex flex-col">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-30 bg-white border-b-[2.5px] border-[#231F20] px-2.5 sm:px-5 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
+    <div className={`min-h-[100dvh] ${stageWallpaperClass} flex flex-col`}>
+      {/* Top Bar — dark midnight navy on Hard Levels matching uploaded screenshot */}
+      <header
+        className={`sticky top-0 z-30 border-b-[2.5px] px-2.5 sm:px-5 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 ${
+          isHardLevel
+            ? 'bg-[#1F2A44] border-[#0F172A] text-white'
+            : 'bg-white border-[#231F20] text-[#2B2524]'
+        }`}
+      >
         <div className="max-w-[1140px] mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <button
@@ -1332,11 +1484,15 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
                 sound.tap();
                 setShowLevelModal(true);
               }}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 h-9 sm:h-10 rounded-xl bg-[#FCE7F3] hover:bg-[#FBCFE8] text-[#831843] border-2 border-[#231F20] shadow-[0_2px_0_#231F20] active:translate-y-0.5 font-display font-bold text-[13.5px] sm:text-[15px] transition-all truncate"
+              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 h-9 sm:h-10 rounded-xl border-2 shadow-[0_2px_0_#231F20] active:translate-y-0.5 font-display font-bold text-[13.5px] sm:text-[15px] transition-all truncate ${
+                isHardLevel
+                  ? 'bg-[#364466] hover:bg-[#415178] text-[#FEF08A] border-[#0F172A]'
+                  : 'bg-[#FCE7F3] hover:bg-[#FBCFE8] text-[#831843] border-[#231F20]'
+              }`}
             >
               <Map className="w-4 h-4 shrink-0" />
               <span className="truncate">
-                Level {level.id} · {level.title}
+                {isHardLevel ? 'HARD · ' : ''}Lvl {level.id} · {level.title}
               </span>
             </button>
           </div>
@@ -1389,12 +1545,22 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
       {/* Main Play Stage */}
       <main className="flex-1 w-full max-w-[1080px] mx-auto px-3 sm:px-5 py-3 sm:py-5 pb-[calc(1rem+env(safe-area-inset-bottom))] flex flex-col lg:grid lg:grid-cols-[310px_minmax(0,1fr)] gap-3 sm:gap-6 items-center lg:items-start justify-center">
         {/* Mobile Compact HUD Strip */}
-        <div className="w-full max-w-[500px] lg:hidden rounded-2xl bg-white/95 border-[2.5px] border-[#231F20] shadow-[0_4px_0_rgba(35,31,32,0.14)] p-3 space-y-2.5">
+        <div
+          className={`w-full max-w-[500px] lg:hidden rounded-2xl border-[2.5px] shadow-[0_4px_0_rgba(15,23,42,0.22)] p-3 space-y-2.5 ${
+            isHardLevel
+              ? 'bg-[#1F2A44] border-[#0F172A] text-white'
+              : 'bg-white/95 border-[#231F20] text-[#2B2524]'
+          }`}
+        >
           <div className="flex items-center justify-between gap-2.5">
             {/* Moves Counter */}
             <div
-              className={`px-3 py-1.5 rounded-xl border-2 border-[#231F20] text-center shrink-0 ${
-                movesLeft <= 5 ? 'bg-[#FEE2E2] text-[#B91C1C]' : 'bg-[#FCE7F3] text-[#831843]'
+              className={`px-3 py-1.5 rounded-xl border-2 text-center shrink-0 ${
+                movesLeft <= 5
+                  ? 'bg-[#FEE2E2] text-[#B91C1C] border-[#231F20]'
+                  : isHardLevel
+                  ? 'bg-[#2E3C5E] text-white border-[#64748B]'
+                  : 'bg-[#FCE7F3] text-[#831843] border-[#231F20]'
               }`}
             >
               <p className="text-[10px] font-extrabold uppercase tracking-wider leading-none">
@@ -1415,14 +1581,24 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
                   <StarIcon key={s} filled={s <= currentStarsLive} size={15} />
                 ))}
               </div>
-              <p className="font-display font-bold text-[15px] text-[#2B2524] tabular-nums">
+              <p
+                className={`font-display font-bold text-[15px] tabular-nums ${
+                  isHardLevel ? 'text-white' : 'text-[#2B2524]'
+                }`}
+              >
                 {score.toLocaleString()}
               </p>
             </div>
           </div>
 
           {/* Compact Star Progress Bar */}
-          <div className="relative h-2.5 rounded-full bg-[#F3E8EE] border border-[#231F20]/20 overflow-hidden">
+          <div
+            className={`relative h-2.5 rounded-full border overflow-hidden ${
+              isHardLevel
+                ? 'bg-[#0F172A]/70 border-[#64748B]/40'
+                : 'bg-[#F3E8EE] border-[#231F20]/20'
+            }`}
+          >
             <div
               className="h-full bg-gradient-to-r from-[#F43F5E] via-[#FB923C] to-[#FACC15] transition-all duration-300"
               style={{ width: `${starProgressPct}%` }}
@@ -1432,17 +1608,39 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
 
         {/* Desktop Left Panel (HUD + Goals + Boosters + Combos Guide) */}
         <aside className="hidden lg:flex flex-col gap-4 w-full">
-          <div className="rounded-3xl bg-white/95 border-[3px] border-[#231F20] shadow-[0_6px_0_rgba(35,31,32,0.14)] p-5 space-y-4">
+          <div
+            className={`rounded-3xl border-[3px] shadow-[0_6px_0_rgba(15,23,42,0.22)] p-5 space-y-4 ${
+              isHardLevel
+                ? 'bg-[#1F2A44] border-[#0F172A] text-white'
+                : 'bg-white/95 border-[#231F20] text-[#2B2524]'
+            }`}
+          >
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-[12px] font-extrabold text-[#9D174D]">Candy Pop</p>
-                <h2 className="font-display font-bold text-[22px] text-[#2B2524] leading-tight">
+                <p
+                  className={`text-[12px] font-extrabold uppercase tracking-wide ${
+                    isHardLevel ? 'text-[#FDE047]' : 'text-[#9D174D]'
+                  }`}
+                >
+                  {isHardLevel
+                    ? `Hard Level · Stage ${level.stageNumber}`
+                    : `Stage ${level.stageNumber} · ${level.stageName}`}
+                </p>
+                <h2
+                  className={`font-display font-bold text-[22px] leading-tight ${
+                    isHardLevel ? 'text-white' : 'text-[#2B2524]'
+                  }`}
+                >
                   Level {level.id}
                 </h2>
               </div>
               <div
-                className={`px-4 py-2 rounded-2xl border-[2.5px] border-[#231F20] text-center shadow-[0_3px_0_#231F20] ${
-                  movesLeft <= 5 ? 'bg-[#FEE2E2] text-[#B91C1C]' : 'bg-[#FCE7F3] text-[#831843]'
+                className={`px-4 py-2 rounded-2xl border-[2.5px] text-center shadow-[0_3px_0_#0F172A] ${
+                  movesLeft <= 5
+                    ? 'bg-[#FEE2E2] text-[#B91C1C] border-[#231F20]'
+                    : isHardLevel
+                    ? 'bg-[#2E3C5E] text-white border-[#64748B]'
+                    : 'bg-[#FCE7F3] text-[#831843] border-[#231F20]'
                 }`}
               >
                 <p className="text-[10.5px] font-extrabold uppercase tracking-wider leading-none">
@@ -1454,17 +1652,39 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
               </div>
             </div>
 
-            <p className="text-[13px] font-bold text-[#5D6B78] leading-snug">{level.subtitle}</p>
+            <p
+              className={`text-[13px] font-bold leading-snug ${
+                isHardLevel ? 'text-[#CBD5E1]' : 'text-[#5D6B78]'
+              }`}
+            >
+              {level.subtitle}
+            </p>
 
             {/* Score & 3-Star Progress */}
             <div className="space-y-1.5 pt-1">
               <div className="flex items-center justify-between">
-                <span className="text-[12px] font-extrabold text-[#5D6B78]">Score</span>
-                <span className="font-display font-bold text-[19px] text-[#2B2524] tabular-nums">
+                <span
+                  className={`text-[12px] font-extrabold ${
+                    isHardLevel ? 'text-[#CBD5E1]' : 'text-[#5D6B78]'
+                  }`}
+                >
+                  Score
+                </span>
+                <span
+                  className={`font-display font-bold text-[19px] tabular-nums ${
+                    isHardLevel ? 'text-white' : 'text-[#2B2524]'
+                  }`}
+                >
                   {score.toLocaleString()}
                 </span>
               </div>
-              <div className="relative h-3.5 rounded-full bg-[#F3E8EE] border-2 border-[#231F20]/25 overflow-hidden">
+              <div
+                className={`relative h-3.5 rounded-full border-2 overflow-hidden ${
+                  isHardLevel
+                    ? 'bg-[#0F172A]/70 border-[#64748B]/45'
+                    : 'bg-[#F3E8EE] border-[#231F20]/25'
+                }`}
+              >
                 <div
                   className="h-full bg-gradient-to-r from-[#F43F5E] via-[#FB923C] to-[#FACC15] transition-all duration-300"
                   style={{ width: `${starProgressPct}%` }}
@@ -1484,7 +1704,11 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
                 {[1, 2, 3].map((s) => (
                   <div key={s} className="inline-flex items-center gap-1">
                     <StarIcon filled={s <= currentStarsLive} size={17} />
-                    <span className="text-[11px] font-extrabold text-[#64748B] tabular-nums">
+                    <span
+                      className={`text-[11px] font-extrabold tabular-nums ${
+                        isHardLevel ? 'text-[#CBD5E1]' : 'text-[#64748B]'
+                      }`}
+                    >
                       {level.starThresholds[s - 1].toLocaleString()}
                     </span>
                   </div>
@@ -1493,16 +1717,32 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
             </div>
 
             {/* Level Objectives */}
-            <div className="pt-2 border-t border-[#F1DCE6] space-y-2">
-              <p className="text-[12px] font-extrabold uppercase tracking-wider text-[#9D174D]">
+            <div
+              className={`pt-2 border-t space-y-2 ${
+                isHardLevel ? 'border-white/15' : 'border-[#F1DCE6]'
+              }`}
+            >
+              <p
+                className={`text-[12px] font-extrabold uppercase tracking-wider ${
+                  isHardLevel ? 'text-[#FDE047]' : 'text-[#9D174D]'
+                }`}
+              >
                 Level Goals
               </p>
               {renderGoalsList(false)}
             </div>
 
             {/* Boosters */}
-            <div className="pt-2 border-t border-[#F1DCE6] space-y-2.5">
-              <p className="text-[12px] font-extrabold uppercase tracking-wider text-[#9D174D]">
+            <div
+              className={`pt-2 border-t space-y-2.5 ${
+                isHardLevel ? 'border-white/15' : 'border-[#F1DCE6]'
+              }`}
+            >
+              <p
+                className={`text-[12px] font-extrabold uppercase tracking-wider ${
+                  isHardLevel ? 'text-[#FDE047]' : 'text-[#9D174D]'
+                }`}
+              >
                 Boosters
               </p>
               {renderBoosters(false)}
@@ -1546,8 +1786,14 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
             </div>
           )}
 
-          {/* Board Frame */}
-          <div className="relative w-full max-w-[min(94vw,530px)] aspect-square rounded-3xl bg-[#FFE4EE] border-[3.5px] border-[#231F20] shadow-[0_8px_0_rgba(35,31,32,0.18)] p-2 sm:p-3 select-none touch-none candy-board-contain">
+          {/* Board Frame — frosted ice slate on Hard Levels matching uploaded screenshot */}
+          <div
+            className={`relative w-full max-w-[min(94vw,530px)] aspect-square rounded-3xl border-[3.5px] shadow-[0_8px_0_rgba(15,23,42,0.28)] p-2 sm:p-3 select-none touch-none candy-board-contain ${
+              isHardLevel
+                ? 'bg-[#2C3B5C] border-[#93C5FD]'
+                : 'bg-[#FFE4EE] border-[#231F20]'
+            }`}
+          >
             <div
               ref={boardGridRef}
               className="relative w-full h-full grid gap-1 sm:gap-1.5"
@@ -1574,9 +1820,12 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
                       dropRows={tile?.dropRows ?? 0}
                       justCreated={Boolean(tile?.justCreated)}
                       frostLayers={frosting[key] ?? 0}
+                      isLocked={locks.has(key)}
+                      isHardLevel={isHardLevel}
                       isSelected={selectedPos?.row === r && selectedPos?.col === c}
                       isWrong={wrongPair.has(key)}
                       isClearing={clearingKeys.has(key)}
+                      isTransforming={transformingKeys.has(key)}
                       isHinted={hintPair.has(key)}
                       hammerArmed={hammerArmed}
                       onPointerDown={stablePointerDown}
@@ -1588,9 +1837,60 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
                 })
               )}
 
+              {/* Electric Cyan-White Color Bomb Rays (matching uploaded video!) */}
+              {zapLines.length > 0 && (
+                <svg
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 w-full h-full z-20 animate-candy-zap"
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                >
+                  {zapLines.map((tr) => {
+                    const x1 = ((tr.fromCol + 0.5) / level.cols) * 100;
+                    const y1 = ((tr.fromRow + 0.5) / level.rows) * 100;
+                    const x2 = ((tr.col + 0.5) / level.cols) * 100;
+                    const y2 = ((tr.row + 0.5) / level.rows) * 100;
+                    return (
+                      <g key={`${tr.row}-${tr.col}`}>
+                        <line
+                          x1={x1}
+                          y1={y1}
+                          x2={x2}
+                          y2={y2}
+                          stroke="#38BDF8"
+                          strokeWidth="2.3"
+                          strokeLinecap="round"
+                          opacity="0.7"
+                        />
+                        <line
+                          x1={x1}
+                          y1={y1}
+                          x2={x2}
+                          y2={y2}
+                          stroke="#E0F2FE"
+                          strokeWidth="1.25"
+                          strokeLinecap="round"
+                          opacity="0.92"
+                        />
+                        <line
+                          x1={x1}
+                          y1={y1}
+                          x2={x2}
+                          y2={y2}
+                          stroke="#FFFFFF"
+                          strokeWidth="0.6"
+                          strokeLinecap="round"
+                        />
+                      </g>
+                    );
+                  })}
+                </svg>
+              )}
+
               {/* Striped Laser Beam Overlays */}
-              {beams.map((beam) =>
-                beam.orientation === 'h' ? (
+              {beams.map((beam, idx) => {
+                const beamDelay = `${Math.min(idx, 10) * 45}ms`;
+                return beam.orientation === 'h' ? (
                   <div
                     key={beam.id}
                     aria-hidden="true"
@@ -1599,6 +1899,7 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
                       top: `${((beam.index + 0.5) / level.rows) * 100}%`,
                       height: '10%',
                       marginTop: '-5%',
+                      animationDelay: beamDelay,
                       background: `linear-gradient(90deg, transparent, ${CANDY_COLOR_HEX[beam.color]}, #FFFFFF, ${CANDY_COLOR_HEX[beam.color]}, transparent)`,
                     }}
                   />
@@ -1611,36 +1912,102 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
                       left: `${((beam.index + 0.5) / level.cols) * 100}%`,
                       width: '10%',
                       marginLeft: '-5%',
+                      animationDelay: beamDelay,
                       background: `linear-gradient(180deg, transparent, ${CANDY_COLOR_HEX[beam.color]}, #FFFFFF, ${CANDY_COLOR_HEX[beam.color]}, transparent)`,
                     }}
                   />
-                )
-              )}
+                );
+              })}
 
-              {/* Animated Candy Fish Flying to Priority Targets */}
-              {fishFlights.map((flight) => {
+              {/* Animated Candy Fish Swimming Smoothly with Sparkling Trail (matching uploaded video!) */}
+              {fishFlights.map((flight, idx) => {
                 const { width: gridW, height: gridH } = boardSizeRef.current;
                 const dxPx = ((flight.toCol - flight.fromCol) / level.cols) * gridW;
                 const dyPx = ((flight.toRow - flight.fromRow) / level.rows) * gridH;
-                const angleDeg = Math.round((Math.atan2(dyPx, dxPx) * 180) / Math.PI);
+                const dist = Math.hypot(dxPx, dyPx) || 1;
+                const arcMag =
+                  Math.min(34, Math.max(14, dist * 0.16)) * (flight.id % 2 === 0 ? 1 : -1);
+                const arcX = (-dyPx / dist) * arcMag;
+                const arcY = (dxPx / dist) * arcMag;
+
+                const facingRight = dxPx > 0;
+                const rawAngle = (Math.atan2(dyPx, dxPx) * 180) / Math.PI;
+                const fishRot = Math.round(facingRight ? rawAngle - 45 : rawAngle - 135);
+                const baseDelay = Math.min(idx, 10) * 55;
+                const delayMs = `${baseDelay}ms`;
+                const targetColorHex = CANDY_COLOR_HEX[flight.color];
+
+                const fromXPct = ((flight.fromCol + 0.5) / level.cols) * 100;
+                const fromYPct = ((flight.fromRow + 0.5) / level.rows) * 100;
+                const dxPct = ((flight.toCol - flight.fromCol) / level.cols) * 100;
+                const dyPct = ((flight.toRow - flight.fromRow) / level.rows) * 100;
+                const arcXPct = (arcX / Math.max(1, gridW)) * 100;
+                const arcYPct = (arcY / Math.max(1, gridH)) * 100;
+
+                const trailPoints = [
+                  { t: 0.25, a: 0.72, d: 75 },
+                  { t: 0.52, a: 1.0, d: 165 },
+                  { t: 0.78, a: 0.55, d: 260 },
+                ];
 
                 return (
-                  <div
-                    key={flight.id}
-                    aria-hidden="true"
-                    className="pointer-events-none absolute z-30 w-[14%] h-[14%] animate-candy-fish"
-                    style={
-                      {
-                        left: `${((flight.fromCol + 0.5) / level.cols) * 100}%`,
-                        top: `${((flight.fromRow + 0.5) / level.rows) * 100}%`,
-                        '--fish-dx': `${dxPx}px`,
-                        '--fish-dy': `${dyPx}px`,
-                        '--fish-rot': `${angleDeg}deg`,
-                      } as React.CSSProperties
-                    }
-                  >
-                    <CandySprite color={flight.color} special="fish" className="w-full h-full" />
-                  </div>
+                  <React.Fragment key={flight.id}>
+                    {/* Glistening Sparkle Trail Dots along the Fish Arc */}
+                    {trailPoints.map((pt, pIdx) => (
+                      <div
+                        key={pIdx}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute z-20 rounded-full animate-candy-fish-trail"
+                        style={{
+                          width: pIdx === 1 ? '10px' : '7px',
+                          height: pIdx === 1 ? '10px' : '7px',
+                          left: `${fromXPct + dxPct * pt.t + arcXPct * pt.a}%`,
+                          top: `${fromYPct + dyPct * pt.t + arcYPct * pt.a}%`,
+                          backgroundColor: pIdx === 1 ? '#FFFFFF' : '#FEF08A',
+                          border: `1.5px solid ${targetColorHex}`,
+                          animationDelay: `${baseDelay + pt.d}ms`,
+                        }}
+                      />
+                    ))}
+
+                    {/* Target Impact Splash Ring */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute z-20 w-[12.5%] h-[12.5%] rounded-full border-[3px] animate-candy-fish-splash"
+                      style={{
+                        left: `${((flight.toCol + 0.5) / level.cols) * 100}%`,
+                        top: `${((flight.toRow + 0.5) / level.rows) * 100}%`,
+                        borderColor: '#FFFFFF',
+                        boxShadow: `0 0 0 2px ${targetColorHex}`,
+                        animationDelay: delayMs,
+                      }}
+                    />
+
+                    {/* Sleek Nose-First Upright Candy Fish */}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute z-30 w-[12.5%] h-[12.5%] animate-candy-fish"
+                      style={
+                        {
+                          left: `${fromXPct}%`,
+                          top: `${fromYPct}%`,
+                          animationDelay: delayMs,
+                          '--fish-dx': `${dxPx}px`,
+                          '--fish-dy': `${dyPx}px`,
+                          '--fish-arc-x': `${arcX}px`,
+                          '--fish-arc-y': `${arcY}px`,
+                          '--fish-rot': `${fishRot}deg`,
+                        } as React.CSSProperties
+                      }
+                    >
+                      <div
+                        className="w-full h-full"
+                        style={facingRight ? { transform: 'scaleX(-1)' } : undefined}
+                      >
+                        <CandySprite color={flight.color} special="fish" className="w-full h-full" />
+                      </div>
+                    </div>
+                  </React.Fragment>
                 );
               })}
 
@@ -1662,13 +2029,19 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
                 </div>
               ))}
 
-              {/* Combo Callout Banner */}
+              {/* Classic Golden Outlined Combo Callout (Sweet! / Tasty! / Divine!) */}
               {callout && (
                 <div
                   aria-live="polite"
                   className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 z-30 flex justify-center"
                 >
-                  <div className="px-5 py-2 rounded-2xl bg-[#231F20] text-[#FEF08A] font-display font-bold text-[20px] sm:text-[24px] border-2 border-white shadow-[0_6px_18px_rgba(0,0,0,0.3)] animate-pop-in">
+                  <div
+                    className="font-display font-extrabold text-[28px] sm:text-[36px] tracking-wide text-[#FDE047] animate-pop-in select-none"
+                    style={{
+                      textShadow:
+                        '-2.5px -2.5px 0 #7C2D12, 2.5px -2.5px 0 #7C2D12, -2.5px 2.5px 0 #7C2D12, 2.5px 2.5px 0 #7C2D12, 0 4px 0 #451A03',
+                    }}
+                  >
                     {callout}
                   </div>
                 </div>
@@ -1807,43 +2180,77 @@ export const CandyPopGame: React.FC<CandyPopGameProps> = ({
               </button>
             </div>
 
-            <div className="p-4 sm:p-5 overflow-y-auto grid grid-cols-5 sm:grid-cols-6 gap-2.5">
-              {CANDY_LEVELS.map((lvl) => {
-                const unlocked = isCandyLevelUnlocked(lvl.id, candyProgress.completedLevels);
-                const rec = candyProgress.completedLevels[lvl.id];
-                const isCurrent = lvl.id === level.id;
-                const isFrontier = lvl.id === frontierLevelId && !rec;
-
+            <div className="p-4 sm:p-5 overflow-y-auto space-y-5">
+              {CANDY_STAGES.map((stage) => {
+                const stageLevels = CANDY_LEVELS.filter((l) => l.stageNumber === stage.number);
                 return (
-                  <button
-                    key={lvl.id}
-                    type="button"
-                    disabled={!unlocked}
-                    onClick={() => {
-                      sound.tap();
-                      startLevel(lvl.id);
-                    }}
-                    className={`flex flex-col items-center justify-center py-2.5 px-1 rounded-2xl border-2 transition-all ${
-                      !unlocked
-                        ? 'bg-[#F1F5F9] border-[#CBD5E1] text-[#94A3B8] cursor-not-allowed'
-                        : isCurrent
-                        ? 'bg-[#FCE7F3] border-[#231F20] ring-2 ring-[#E11D48] text-[#831843]'
-                        : isFrontier
-                        ? 'bg-[#FEF9C3] border-[#231F20] text-[#92400E] shadow-[0_2px_0_#231F20]'
-                        : 'bg-white hover:bg-[#FFF5F7] border-[#231F20] text-[#2B2524] shadow-[0_2px_0_#231F20] active:translate-y-0.5'
-                    }`}
-                  >
-                    <span className="font-display font-bold text-[16px] leading-none tabular-nums">
-                      {unlocked ? lvl.id : <Lock className="w-4 h-4 mx-auto" />}
-                    </span>
-                    {unlocked && (
-                      <div className="flex items-center gap-0.5 mt-1.5">
-                        {[1, 2, 3].map((s) => (
-                          <StarIcon key={s} filled={s <= (rec?.bestStars ?? 0)} size={11} />
-                        ))}
+                  <div key={stage.number} className="space-y-2.5">
+                    <div className="flex items-center justify-between border-b-2 border-[#F1DCE6] pb-1.5">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="w-3 h-3 rounded-full border border-[#231F20]"
+                          style={{ backgroundColor: stage.accentHex }}
+                        />
+                        <h3 className="font-display font-bold text-[16px] text-[#2B2524]">
+                          Stage {stage.number}: {stage.name}
+                        </h3>
                       </div>
-                    )}
-                  </button>
+                      <span className="text-[11.5px] font-extrabold text-[#64748B]">
+                        {stage.rangeLabel}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-5 sm:grid-cols-6 gap-2.5">
+                      {stageLevels.map((lvl) => {
+                        const unlocked = isCandyLevelUnlocked(lvl.id, candyProgress.completedLevels);
+                        const rec = candyProgress.completedLevels[lvl.id];
+                        const isCurrent = lvl.id === level.id;
+                        const isFrontier = lvl.id === frontierLevelId && !rec;
+                        const isHard = lvl.difficulty === 'hard';
+
+                        return (
+                          <button
+                            key={lvl.id}
+                            type="button"
+                            disabled={!unlocked}
+                            onClick={() => {
+                              sound.tap();
+                              startLevel(lvl.id);
+                            }}
+                            className={`relative flex flex-col items-center justify-center py-2.5 px-1 rounded-2xl border-2 transition-all ${
+                              !unlocked
+                                ? 'bg-[#F1F5F9] border-[#CBD5E1] text-[#94A3B8] cursor-not-allowed'
+                                : isHard
+                                ? isCurrent
+                                  ? 'bg-[#1F2A44] border-[#FDE047] ring-2 ring-[#E11D48] text-[#FEF08A]'
+                                  : 'bg-[#2C3B5C] hover:bg-[#384A73] border-[#0F172A] text-white shadow-[0_2px_0_#0F172A] active:translate-y-0.5'
+                                : isCurrent
+                                ? 'bg-[#FCE7F3] border-[#231F20] ring-2 ring-[#E11D48] text-[#831843]'
+                                : isFrontier
+                                ? 'bg-[#FEF9C3] border-[#231F20] text-[#92400E] shadow-[0_2px_0_#231F20]'
+                                : 'bg-white hover:bg-[#FFF5F7] border-[#231F20] text-[#2B2524] shadow-[0_2px_0_#231F20] active:translate-y-0.5'
+                            }`}
+                          >
+                            {isHard && unlocked && (
+                              <span className="absolute -top-1.5 right-0.5 px-1 rounded bg-[#991B1B] text-[#FEF08A] text-[8.5px] font-extrabold leading-tight border border-[#0F172A]">
+                                H
+                              </span>
+                            )}
+                            <span className="font-display font-bold text-[16px] leading-none tabular-nums">
+                              {unlocked ? lvl.id : <Lock className="w-4 h-4 mx-auto" />}
+                            </span>
+                            {unlocked && (
+                              <div className="flex items-center gap-0.5 mt-1.5">
+                                {[1, 2, 3].map((s) => (
+                                  <StarIcon key={s} filled={s <= (rec?.bestStars ?? 0)} size={11} />
+                                ))}
+                              </div>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 );
               })}
             </div>

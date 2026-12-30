@@ -389,22 +389,70 @@
   background-size: 180px 180px;
 }
 
+.candy-stage-meadow {
+  background-color: #B7EEFF;
+  background-image:
+    radial-gradient(ellipse 68% 36% at 15% 100%, #A9E86D 0%, #7ED957 62%, transparent 63%),
+    radial-gradient(ellipse 75% 42% at 88% 100%, #B8F17B 0%, #83D458 60%, transparent 61%),
+    radial-gradient(circle 160px at 85% 22%, rgba(255, 255, 255, 0.72) 0%, transparent 68%),
+    radial-gradient(circle 120px at 14% 26%, rgba(255, 232, 245, 0.85) 0%, transparent 70%),
+    linear-gradient(180deg, #9CE7FF 0%, #D9F5FF 48%, #F8E5F7 100%);
+}
+
+.candy-stage-swirl {
+  background-color: #FFE46B;
+  background-image:
+    radial-gradient(circle 230px at 84% 12%, #FF4D4D 0%, #FF4D4D 62%, transparent 63%),
+    radial-gradient(circle 260px at 94% 62%, #D946EF 0%, #D946EF 62%, transparent 63%),
+    radial-gradient(circle 250px at 12% 94%, #FB923C 0%, #FB923C 62%, transparent 63%),
+    radial-gradient(circle 210px at 88% 98%, #84CC16 0%, #84CC16 62%, transparent 63%),
+    linear-gradient(135deg, #FEF08A 0%, #FDE047 50%, #FDBA74 100%);
+}
+
+.candy-stage-twilight {
+  background-color: #E2C6EE;
+  background-image:
+    radial-gradient(ellipse 72% 38% at 18% 100%, #F4B3D8 0%, #E79CC8 62%, transparent 63%),
+    radial-gradient(ellipse 72% 36% at 86% 100%, #B8E1FC 0%, #98CCF5 62%, transparent 63%),
+    radial-gradient(circle 150px at 22% 20%, rgba(255, 255, 255, 0.55) 0%, transparent 70%),
+    linear-gradient(180deg, #9FD6FF 0%, #DEC7F2 54%, #F7D4E8 100%);
+}
+
+.candy-stage-gala {
+  background-color: #FFD9C0;
+  background-image:
+    radial-gradient(ellipse 70% 34% at 10% 100%, #F472B6 0%, #EC4899 58%, transparent 59%),
+    radial-gradient(ellipse 70% 38% at 92% 100%, #FBBF24 0%, #F59E0B 58%, transparent 59%),
+    linear-gradient(180deg, #FBCFE8 0%, #FDE68A 52%, #FED7AA 100%);
+}
+
+/* Dramatic Hard Level theme inspired by the uploaded Hard Level screenshot */
+.candy-stage-hard {
+  background-color: #6B364A;
+  background-image:
+    radial-gradient(ellipse 65% 24% at 18% 14%, rgba(244, 198, 214, 0.36) 0%, transparent 72%),
+    radial-gradient(ellipse 58% 22% at 84% 20%, rgba(244, 198, 214, 0.32) 0%, transparent 72%),
+    radial-gradient(ellipse 75% 26% at 50% 88%, rgba(235, 194, 210, 0.24) 0%, transparent 70%),
+    linear-gradient(180deg, #C88FA2 0%, #8E4B63 36%, #5B2E40 100%);
+}
+
 @keyframes candyDrop {
-  0% { transform: translate3d(0, var(--candy-drop-y, -48px), 0) scale(0.94); opacity: 0.82; }
-  75% { transform: translate3d(0, 3px, 0) scale(1.04, 0.96); opacity: 1; }
+  0% { transform: translate3d(0, var(--candy-drop-y, -48px), 0) scale(0.95); opacity: 0.9; }
+  78% { transform: translate3d(0, 3px, 0) scale(1.04, 0.95); opacity: 1; }
   100% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
 }
 
 @keyframes candyPopBurst {
   0% { transform: scale3d(1, 1, 1); opacity: 1; }
-  45% { transform: scale3d(1.22, 1.22, 1); opacity: 0.9; }
-  100% { transform: scale3d(0.18, 0.18, 1); opacity: 0; }
+  40% { transform: scale3d(1.2, 1.2, 1); opacity: 0.94; }
+  100% { transform: scale3d(0.15, 0.15, 1); opacity: 0; }
 }
 
 @keyframes candyFloatUp {
-  0% { transform: translate3d(-50%, 0, 0) scale(0.8); opacity: 0; }
+  0% { transform: translate3d(-50%, 0, 0) scale(0.82); opacity: 0; }
   20% { transform: translate3d(-50%, -10px, 0) scale(1.1); opacity: 1; }
-  100% { transform: translate3d(-50%, -44px, 0) scale(0.95); opacity: 0; }
+  78% { transform: translate3d(-50%, -34px, 0) scale(1); opacity: 1; }
+  100% { transform: translate3d(-50%, -48px, 0) scale(0.94); opacity: 0; }
 }
 
 @keyframes candyHintBounce {
@@ -413,28 +461,64 @@
 }
 
 @keyframes candyBeamFlash {
-  0% { opacity: 0.95; transform: scale3d(0.92, 0.92, 1); }
-  50% { opacity: 1; transform: scale3d(1.05, 1.05, 1); }
-  100% { opacity: 0; transform: scale3d(1.08, 1.08, 1); }
+  0% { opacity: 0; transform: scale3d(0.9, 0.85, 1); }
+  18% { opacity: 1; transform: scale3d(1.02, 1.08, 1); }
+  70% { opacity: 0.92; transform: scale3d(1, 1, 1); }
+  100% { opacity: 0; transform: scale3d(1.04, 0.5, 1); }
 }
 
 @keyframes candyFishSwim {
   0% {
-    transform: translate3d(-50%, -50%, 0) translate3d(0px, 0px, 0) scale(0.95) rotate(var(--fish-rot, 0deg));
+    transform: translate3d(-50%, -50%, 0) translate3d(0px, 0px, 0) scale(0.92) rotate(var(--fish-rot, 0deg));
     opacity: 1;
   }
-  48% {
-    transform: translate3d(-50%, -50%, 0) translate3d(calc(var(--fish-dx, 0px) * 0.5), calc(var(--fish-dy, 0px) * 0.5 - 24px), 0) scale(1.38) rotate(var(--fish-rot, 0deg));
+  25% {
+    transform: translate3d(-50%, -50%, 0) translate3d(calc(var(--fish-dx, 0px) * 0.24 + var(--fish-arc-x, 0px) * 0.72), calc(var(--fish-dy, 0px) * 0.24 + var(--fish-arc-y, 0px) * 0.72), 0) scale(1.18) rotate(calc(var(--fish-rot, 0deg) + 4deg));
     opacity: 1;
   }
-  85% {
-    transform: translate3d(-50%, -50%, 0) translate3d(var(--fish-dx, 0px), var(--fish-dy, 0px), 0) scale(1.18) rotate(var(--fish-rot, 0deg));
+  52% {
+    transform: translate3d(-50%, -50%, 0) translate3d(calc(var(--fish-dx, 0px) * 0.52 + var(--fish-arc-x, 0px)), calc(var(--fish-dy, 0px) * 0.52 + var(--fish-arc-y, 0px)), 0) scale(1.22) rotate(var(--fish-rot, 0deg));
+    opacity: 1;
+  }
+  78% {
+    transform: translate3d(-50%, -50%, 0) translate3d(calc(var(--fish-dx, 0px) * 0.8 + var(--fish-arc-x, 0px) * 0.52), calc(var(--fish-dy, 0px) * 0.8 + var(--fish-arc-y, 0px) * 0.52), 0) scale(1.1) rotate(calc(var(--fish-rot, 0deg) - 3deg));
+    opacity: 1;
+  }
+  94% {
+    transform: translate3d(-50%, -50%, 0) translate3d(var(--fish-dx, 0px), var(--fish-dy, 0px), 0) scale(1.06) rotate(var(--fish-rot, 0deg));
     opacity: 1;
   }
   100% {
-    transform: translate3d(-50%, -50%, 0) translate3d(var(--fish-dx, 0px), var(--fish-dy, 0px), 0) scale(0.4) rotate(var(--fish-rot, 0deg));
+    transform: translate3d(-50%, -50%, 0) translate3d(var(--fish-dx, 0px), var(--fish-dy, 0px), 0) scale(0.32) rotate(var(--fish-rot, 0deg));
     opacity: 0;
   }
+}
+
+@keyframes candyFishTrail {
+  0% { transform: translate3d(-50%, -50%, 0) scale(0.35); opacity: 0; }
+  35% { transform: translate3d(-50%, -50%, 0) scale(1.15); opacity: 0.95; }
+  100% { transform: translate3d(-50%, -50%, 0) scale(0.2); opacity: 0; }
+}
+
+@keyframes candyFishSplash {
+  0% { transform: translate3d(-50%, -50%, 0) scale(0.3); opacity: 0; }
+  74% { transform: translate3d(-50%, -50%, 0) scale(0.4); opacity: 0; }
+  88% { transform: translate3d(-50%, -50%, 0) scale(1.12); opacity: 0.95; }
+  100% { transform: translate3d(-50%, -50%, 0) scale(1.65); opacity: 0; }
+}
+
+@keyframes candyTransform {
+  0% { transform: scale3d(0.84, 0.84, 1); opacity: 0.92; }
+  45% { transform: scale3d(1.24, 1.24, 1); opacity: 1; }
+  75% { transform: scale3d(0.98, 0.98, 1); opacity: 1; }
+  100% { transform: scale3d(1.04, 1.04, 1); opacity: 1; }
+}
+
+@keyframes candyZapFlash {
+  0% { opacity: 0; }
+  25% { opacity: 1; }
+  78% { opacity: 0.9; }
+  100% { opacity: 0.72; }
 }
 
 .candy-board-contain {
@@ -442,17 +526,17 @@
 }
 
 .animate-candy-drop {
-  animation: candyDrop 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: candyDrop 260ms cubic-bezier(0.18, 0.9, 0.3, 1) both;
   will-change: transform, opacity;
 }
 
 .animate-candy-pop {
-  animation: candyPopBurst 210ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
+  animation: candyPopBurst 240ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
   will-change: transform, opacity;
 }
 
 .animate-candy-float {
-  animation: candyFloatUp 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: candyFloatUp 860ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
 }
 
@@ -462,13 +546,33 @@
 }
 
 .animate-candy-beam {
-  animation: candyBeamFlash 260ms ease-out forwards;
+  animation: candyBeamFlash 340ms ease-out both;
   will-change: transform, opacity;
 }
 
 .animate-candy-fish {
-  animation: candyFishSwim 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: candyFishSwim 520ms cubic-bezier(0.22, 0.72, 0.32, 1) both;
   will-change: transform, opacity;
+}
+
+.animate-candy-fish-trail {
+  animation: candyFishTrail 340ms ease-out both;
+  will-change: transform, opacity;
+}
+
+.animate-candy-fish-splash {
+  animation: candyFishSplash 520ms ease-out both;
+  will-change: transform, opacity;
+}
+
+.animate-candy-transform {
+  animation: candyTransform 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-candy-zap {
+  animation: candyZapFlash 280ms ease-out forwards;
+  will-change: opacity;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -477,7 +581,11 @@
   .animate-candy-float,
   .animate-candy-hint,
   .animate-candy-beam,
-  .animate-candy-fish {
+  .animate-candy-fish,
+  .animate-candy-fish-trail,
+  .animate-candy-fish-splash,
+  .animate-candy-transform,
+  .animate-candy-zap {
     animation: none;
   }
 }

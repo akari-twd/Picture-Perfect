@@ -1,4 +1,12 @@
-import { CandyColor, CandyGoal, CandyLevelConfig, CandyProgress } from './types';
+import {
+  CandyBoardShape,
+  CandyColor,
+  CandyDifficulty,
+  CandyGoal,
+  CandyLevelConfig,
+  CandyProgress,
+  CandyStageTheme,
+} from './types';
 
 export const CANDY_STORAGE_KEY = 'picture_perfect_candy_pop_v1';
 export const TOTAL_CANDY_LEVELS = 50;
@@ -13,21 +21,21 @@ export const ALL_CANDY_COLORS: CandyColor[] = [
 ];
 
 export const CANDY_COLOR_NAMES: Record<CandyColor, string> = {
-  red: 'Ruby Heart',
-  orange: 'Citrus Drop',
-  yellow: 'Lemon Star',
-  green: 'Mint Cushion',
-  blue: 'Berry Orb',
-  purple: 'Grape Gem',
+  red: 'Red Bean',
+  orange: 'Orange Drop',
+  yellow: 'Lemon Drop',
+  green: 'Green Pillow',
+  blue: 'Blue Sphere',
+  purple: 'Purple Cluster',
 };
 
 export const CANDY_COLOR_HEX: Record<CandyColor, string> = {
-  red: '#E11D48',
+  red: '#EE1C25',
   orange: '#F97316',
   yellow: '#EAB308',
-  green: '#16A34A',
-  blue: '#2563EB',
-  purple: '#9333EA',
+  green: '#24B418',
+  blue: '#1D84F5',
+  purple: '#A826EE',
 };
 
 export const DEFAULT_CANDY_PROGRESS: CandyProgress = {
@@ -92,13 +100,85 @@ function posKey(r: number, c: number): string {
   return `${r},${c}`;
 }
 
-function makeCornerCutouts(size: number): string[] {
+export interface CandyStageMeta {
+  number: number;
+  name: string;
+  rangeLabel: string;
+  theme: Exclude<CandyStageTheme, 'hard-plum'>;
+  accentHex: string;
+}
+
+export const CANDY_STAGES: CandyStageMeta[] = [
+  { number: 1, name: 'Sugar Meadow', rangeLabel: 'Levels 1–10', theme: 'meadow', accentHex: '#22C55E' },
+  { number: 2, name: 'Rainbow Swirl', rangeLabel: 'Levels 11–20', theme: 'swirl', accentHex: '#F97316' },
+  { number: 3, name: 'Berry Twilight', rangeLabel: 'Levels 21–35', theme: 'twilight', accentHex: '#A855F7' },
+  { number: 4, name: 'Royal Gala', rangeLabel: 'Levels 36–50', theme: 'gala', accentHex: '#E11D48' },
+];
+
+function getStageForLevel(id: number): CandyStageMeta {
+  if (id <= 10) return CANDY_STAGES[0];
+  if (id <= 20) return CANDY_STAGES[1];
+  if (id <= 35) return CANDY_STAGES[2];
+  return CANDY_STAGES[3];
+}
+
+function makeBlockedShape(shape: CandyBoardShape, size: number): string[] {
   const last = size - 1;
-  return [posKey(0, 0), posKey(0, last), posKey(last, 0), posKey(last, last)];
+  if (shape === 'corners') {
+    return [posKey(0, 0), posKey(0, last), posKey(last, 0), posKey(last, last)];
+  }
+  if (shape === 'hourglass') {
+    // Pinched waist silhouette inspired by image_bee429e6.png
+    return [
+      posKey(0, 0),
+      posKey(0, last),
+      posKey(3, 0),
+      posKey(4, 0),
+      posKey(3, last),
+      posKey(4, last),
+      posKey(last, 0),
+      posKey(last, last),
+    ];
+  }
+  if (shape === 'stepped') {
+    // Diagonal stepped corners inspired by image_d2686d63.png
+    return [
+      posKey(0, 0),
+      posKey(0, 1),
+      posKey(1, 0),
+      posKey(last, last),
+      posKey(last, last - 1),
+      posKey(last - 1, last),
+    ];
+  }
+  if (shape === 'diamond') {
+    return [
+      posKey(0, 0),
+      posKey(0, 1),
+      posKey(1, 0),
+      posKey(0, last - 1),
+      posKey(0, last),
+      posKey(1, last),
+      posKey(last - 1, 0),
+      posKey(last, 0),
+      posKey(last, 1),
+      posKey(last - 1, last),
+      posKey(last, last - 1),
+      posKey(last, last),
+    ];
+  }
+  return [];
 }
 
 function makeFrostingPattern(
-  pattern: 'center4' | 'centerRing' | 'bottomTwoRows' | 'checkerCenter' | 'cross' | 'doubleCore',
+  pattern:
+    | 'center4'
+    | 'centerRing'
+    | 'bottomTwoRows'
+    | 'checkerCenter'
+    | 'cross'
+    | 'doubleCore'
+    | 'iceBorder',
   rows: number,
   cols: number,
   blockedSet: Set<string>
@@ -151,51 +231,127 @@ function makeFrostingPattern(
         setCell(r, c, isInner ? 2 : 1);
       }
     }
+  } else if (pattern === 'iceBorder') {
+    // Hard level perimeter ice fortress inspired by image_f5fa9d20.png
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const isEdge = r === 0 || r === rows - 1 || c === 0 || c === cols - 1;
+        if (isEdge) {
+          setCell(r, c, r === 0 || r === rows - 1 ? 2 : 1);
+        }
+      }
+    }
   }
 
   return map;
 }
 
+function makeLicoriceLocks(
+  pattern: 'corners' | 'innerRing' | 'diamond' | 'cross',
+  blockedSet: Set<string>
+): string[] {
+  const candidates: Array<[number, number]> =
+    pattern === 'corners'
+      ? [
+          [0, 0],
+          [0, 7],
+          [7, 0],
+          [7, 7],
+        ]
+      : pattern === 'innerRing'
+      ? [
+          [2, 2],
+          [2, 5],
+          [5, 2],
+          [5, 5],
+          [3, 3],
+          [4, 4],
+        ]
+      : pattern === 'diamond'
+      ? [
+          [2, 3],
+          [2, 4],
+          [3, 2],
+          [4, 2],
+          [3, 5],
+          [4, 5],
+          [5, 3],
+          [5, 4],
+        ]
+      : [
+          [3, 2],
+          [3, 5],
+          [4, 2],
+          [4, 5],
+          [2, 3],
+          [5, 4],
+        ];
+
+  return candidates
+    .map(([r, c]) => posKey(r, c))
+    .filter((k) => !blockedSet.has(k));
+}
+
 const LEVEL_TITLES = [
   'Sugar Meadow',
-  'Strawberry Swirl',
-  'Lemonade Pop',
+  'Jellybean Lane',
+  'Lemonade Drop',
   'Frosted Garden',
-  'Tangerine Twist',
+  'Licorice Citadel',
   'Berry Cascade',
-  'Mint Macaron',
+  'Mint Pillow',
   'Glazed Courtyard',
   'Gumdrop Bridge',
-  'Royal Confection',
-  'Caramel Crossing',
+  'Midnight Fortress',
+  'Rainbow Swirl',
+  'Citrus Arcade',
   'Sherbet Terrace',
   'Honeycomb Plaza',
-  'Crystal Parfait',
-  'Rainbow Bakery',
+  'Crimson Vault',
   'Velvet Truffle',
-  'Apricot Arcade',
+  'Twirl Pavilion',
   'Frosting Falls',
   'Starlight Sundae',
-  'Grand Sugar Gala',
+  'Plum Citadel',
 ];
 
 function buildCandyLevel(id: number): CandyLevelConfig {
   const rows = 8;
   const cols = 8;
-  // Start friendly with 5 candy colors on Levels 1–6 so combos come fast, then 6 colors!
+  const stage = getStageForLevel(id);
+  const difficulty: CandyDifficulty = id % 5 === 0 ? 'hard' : 'normal';
+  const stageTheme: CandyStageTheme = difficulty === 'hard' ? 'hard-plum' : stage.theme;
+
+  // Start friendly with 5 colors on Levels 1–6, then all 6 iconic colors!
   const colorCount = id <= 6 ? 5 : 6;
   const colors = ALL_CANDY_COLORS.slice(0, colorCount);
 
-  const hasCutouts = id >= 5 && id % 3 === 2;
-  const blocked = hasCutouts ? makeCornerCutouts(rows) : [];
+  // Diverse stage shapes across the 50 levels
+  const boardShape: CandyBoardShape =
+    difficulty === 'hard'
+      ? 'ice-fortress'
+      : id <= 2
+      ? 'full'
+      : id % 7 === 3
+      ? 'hourglass'
+      : id % 7 === 6
+      ? 'stepped'
+      : id % 7 === 4
+      ? 'diamond'
+      : id % 3 === 2
+      ? 'corners'
+      : 'full';
+
+  const blocked = makeBlockedShape(boardShape, rows);
   const blockedSet = new Set(blocked);
 
   let frosting: Record<string, number> = {};
+  let locks: string[] = [];
   let goals: CandyGoal[] = [];
   let moves = 20;
   let subtitle = 'Match 3 or more candies to score!';
 
-  // Hand-tuned first 6 levels for an unforgettable Candy Crush onboarding curve
+  // Hand-tuned Levels 1–5 including Level 5's dramatic Hard Level showcase!
   if (id === 1) {
     moves = 16;
     goals = [{ type: 'score', target: 1200 }];
@@ -206,44 +362,57 @@ function buildCandyLevel(id: number): CandyLevelConfig {
       { type: 'collect', color: 'red', target: 14 },
       { type: 'collect', color: 'yellow', target: 14 },
     ];
-    subtitle = 'Collect Ruby Hearts and Lemon Stars! Match 4 for Striped Candies.';
+    subtitle = 'Collect Red Beans & Lemon Drops! Match 4 for Striped Candies.';
   } else if (id === 3) {
     moves = 18;
     frosting = makeFrostingPattern('center4', rows, cols, blockedSet);
     goals = [{ type: 'frosting', target: Object.keys(frosting).length }];
-    subtitle = 'Match candies on top of frosted squares to melt every tile!';
+    subtitle = 'Hourglass stage! Break all frosted squares before moves run out.';
   } else if (id === 4) {
     moves = 20;
     goals = [
       { type: 'collect', color: 'blue', target: 18 },
       { type: 'collect', color: 'green', target: 18 },
     ];
-    subtitle = 'Match 5 in a line to create a Color Bomb!';
+    subtitle = 'Diamond stage! Match 2×2 for a Candy Fish or 5 for a Color Bomb.';
   } else if (id === 5) {
-    moves = 22;
-    frosting = makeFrostingPattern('centerRing', rows, cols, blockedSet);
+    moves = 24;
+    frosting = makeFrostingPattern('iceBorder', rows, cols, blockedSet);
+    locks = makeLicoriceLocks('diamond', blockedSet);
     goals = [{ type: 'frosting', target: Object.keys(frosting).length }];
-    subtitle = 'Shaped board! Break all 12 frosted ring tiles before moves run out.';
-  } else if (id === 6) {
-    moves = 22;
+    subtitle = 'HARD LEVEL! Shatter the Licorice Cages and clear the Ice Border!';
+  } else if (difficulty === 'hard') {
+    // Signature Hard Levels every 5th level with Ice Border + Licorice Cages
+    const tier = Math.floor(id / 5);
+    frosting = makeFrostingPattern(
+      tier % 2 === 0 ? 'iceBorder' : 'doubleCore',
+      rows,
+      cols,
+      blockedSet
+    );
+    locks = makeLicoriceLocks(
+      tier % 3 === 0 ? 'innerRing' : tier % 3 === 1 ? 'diamond' : 'cross',
+      blockedSet
+    );
+    const frostCount = Object.keys(frosting).length;
+    const c1 = colors[id % colors.length];
+    const orderQty = Math.min(34, 18 + tier * 2);
+    moves = Math.min(30, 22 + Math.floor(tier / 2) + (frostCount > 20 ? 3 : 0));
     goals = [
-      { type: 'collect', color: 'orange', target: 20 },
-      { type: 'collect', color: 'red', target: 20 },
+      { type: 'frosting', target: frostCount },
+      { type: 'collect', color: c1, target: orderQty },
     ];
-    subtitle = 'Combine Striped + Wrapped candies for a massive cross blast!';
+    subtitle = 'HARD LEVEL! Break the Licorice Cages, clear Ice, and fill the order!';
   } else {
-    // Rich rotating variety across levels 7–50
     const mode = id % 4;
     const tier = Math.floor((id - 1) / 5);
 
     if (mode === 1) {
-      // Score challenge
-      const target = 2400 + tier * 650 + (id % 5) * 180;
+      const target = 2500 + tier * 650 + (id % 5) * 180;
       moves = Math.max(16, 22 - Math.floor(tier / 3));
       goals = [{ type: 'score', target }];
-      subtitle = `Score ${target.toLocaleString()} points with chain combos!`;
+      subtitle = `${stage.name}: Score ${target.toLocaleString()} points with chain combos!`;
     } else if (mode === 2) {
-      // Collect 2 or 3 candy orders
       const c1 = colors[id % colors.length];
       const c2 = colors[(id + 2) % colors.length];
       const qty = Math.min(34, 18 + tier * 2);
@@ -262,10 +431,9 @@ function buildCandyLevel(id: number): CandyLevelConfig {
           { type: 'collect', color: c1, target: qty },
           { type: 'collect', color: c2, target: qty },
         ];
-        subtitle = 'Fill both candy orders before running out of moves!';
+        subtitle = `Fill both ${stage.name} candy orders before moves run out!`;
       }
     } else if (mode === 3) {
-      // Frosting / Jelly clear
       const patterns: Array<'centerRing' | 'bottomTwoRows' | 'checkerCenter' | 'cross' | 'doubleCore'> = [
         'centerRing',
         'bottomTwoRows',
@@ -275,18 +443,23 @@ function buildCandyLevel(id: number): CandyLevelConfig {
       ];
       const chosenPattern = patterns[tier % patterns.length];
       frosting = makeFrostingPattern(chosenPattern, rows, cols, blockedSet);
+      if (id >= 12) {
+        locks = makeLicoriceLocks('corners', blockedSet);
+      }
       const count = Object.keys(frosting).length;
       moves = Math.min(30, 21 + Math.ceil(count / 4));
       goals = [{ type: 'frosting', target: count }];
-      subtitle = 'Double-frosted tiles take two matches to clear completely!';
+      subtitle = 'Double-frosted ice takes two matches to clear completely!';
     } else {
-      // Hybrid: Frosting + Candy order
       frosting = makeFrostingPattern(
         tier % 2 === 0 ? 'center4' : 'bottomTwoRows',
         rows,
         cols,
         blockedSet
       );
+      if (id >= 16) {
+        locks = makeLicoriceLocks('cross', blockedSet);
+      }
       const c1 = colors[(id + 1) % colors.length];
       const qty = Math.min(30, 16 + tier * 2);
       moves = Math.min(30, 23 + Math.floor(tier / 2));
@@ -294,7 +467,7 @@ function buildCandyLevel(id: number): CandyLevelConfig {
         { type: 'frosting', target: Object.keys(frosting).length },
         { type: 'collect', color: c1, target: qty },
       ];
-      subtitle = 'Melt all frosting AND finish the candy order!';
+      subtitle = 'Clear all Ice tiles AND complete the candy order!';
     }
   }
 
@@ -307,12 +480,17 @@ function buildCandyLevel(id: number): CandyLevelConfig {
   ];
 
   const titleBase = LEVEL_TITLES[(id - 1) % LEVEL_TITLES.length];
-  const rewardCoins = 25 + Math.min(50, Math.floor(id / 2) * 3);
+  const rewardCoins = 25 + Math.min(50, Math.floor(id / 2) * 3) + (difficulty === 'hard' ? 20 : 0);
 
   return {
     id,
     title: titleBase,
     subtitle,
+    stageNumber: stage.number,
+    stageName: stage.name,
+    stageTheme,
+    difficulty,
+    boardShape,
     rows,
     cols,
     colors,
@@ -322,6 +500,7 @@ function buildCandyLevel(id: number): CandyLevelConfig {
     rewardCoins,
     blocked,
     frosting,
+    locks,
   };
 }
 
